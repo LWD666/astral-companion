@@ -1,0 +1,37 @@
+MIT License
+
+Copyright (c) 2026 LWD666
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+Scope of this license / 许可范围
+
+The MIT license above applies only to the original program code by LWD666.
+It does not cover the Firefly fan assets, including web/skin.js, the
+character artwork, textures, animation configuration, backgrounds or related
+fan artwork. Firefly and the underlying Honkai: Star Rail character rights
+belong to miHoYo. Personal, free, non-commercial enjoyment only. Commercial
+use and resale of those assets or bundles containing them are prohibited.
+See ASSETS.md. Third-party components retain their own licenses.
+
+上述 MIT 许可仅适用于 LWD666 编写的程序代码。流萤同人资源不适用 MIT，
+流萤角色版权归米哈游所有。仅限非商业个人免费体验，严禁商用与倒卖。
+含上述资源的整包同样不得商用或倒卖。详细范围见 ASSETS.md。
+本项目为非官方同人作品。第三方组件适用各自的许可。

@@ -1,0 +1,43 @@
+:root{color-scheme:light dark;font-family:"Segoe UI Variable","Microsoft YaHei UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0}
+#controls{font-size:13px;line-height:1.4;--paper:#f7f9fb;--ink:#243042;--ghost:#607083;--tile:#e9eff4;--accent:#087c77;--on:#f1fffe;--rule:#13294318;--glass:#ffffffab;--dot:#ffffff;
+  width:316px;max-width:100%;color:var(--ink);padding:18px 20px;background:var(--paper);user-select:none;color-scheme:light;}
+#controls[data-theme="dark"]{--paper:#151e2c;--ink:#ecf5ff;--ghost:#97b2c6;--tile:#263649;--accent:#8fe9dc;--on:#092936;--rule:#95d9ec28;--glass:#192638aa;--dot:#142437;color-scheme:dark}
+@media(prefers-color-scheme:dark){#controls[data-theme="auto"]{--paper:#151e2c;--ink:#ecf5ff;--ghost:#97b2c6;--tile:#263649;--accent:#8fe9dc;--on:#092936;--rule:#95d9ec28;--glass:#192638aa;--dot:#142437;color-scheme:dark}}
+#controls header,#controls nav,#controls footer,#controls .split,#controls label{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#controls header{margin:2px 0 19px}
+#controls header div{flex:1}
+#controls header b{font-size:16px;font-weight:600;letter-spacing:1.4px}
+#controls header small{display:block;letter-spacing:1.5px;font-size:9px;color:var(--ghost);margin-top:2px}
+#controls nav{background:var(--tile);padding:4px;border-radius:13px;gap:2px}
+#controls :is(select,button,input){font:inherit;accent-color:var(--accent);margin:0;cursor:pointer}
+#controls :is(select,button){border:0;border-radius:10px;padding:7px 10px;background:var(--tile);color:var(--ink)}
+#controls button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+#controls nav button{flex:1;color:var(--ghost)}
+#controls nav button[aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:600}
+#controls section{padding:12px 0;border-bottom:1px solid var(--rule)}
+#controls section label{min-height:36px}
+#controls input[role=switch]{appearance:none;width:30px;height:18px;background:var(--ghost);border-radius:14px;padding:3px}
+#controls input[role=switch]::after{display:block;content:"";width:12px;height:12px;border-radius:50%;background:var(--dot)}
+#controls input[role=switch]:checked{background:var(--accent)}
+#controls input[role=switch]:checked::after{margin-left:12px}
+#controls select{padding:4px 7px}
+#controls input[type=range]{height:4px;width:120px;flex:1}
+#controls .scale span{width:57px}
+#controls output{color:var(--ghost);font-variant-numeric:tabular-nums;width:45px;text-align:right}
+#controls footer{margin-top:16px}
+#controls footer button{flex:1}
+#controls footer button:last-child{color:var(--accent);background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
+#controls .hint{font-size:11px;color:var(--ghost);margin-top:14px;text-align:center}
+
+#controls .switchPair{display:grid;grid-template-columns:1fr 1.17fr;gap:24px}
+#controls .switchPair label{gap:5px}
+body:has(>main#controls){background:var(--paper);width:342px}
+body>main#controls{width:342px;max-height:596px;padding:15px 19px 14px;overflow-y:auto;scrollbar-width:thin}
+body>main#controls section{padding:7px 0}
+body>main#controls section label{min-height:32px}
+body>main#controls footer{margin-top:11px}
+body>main#controls .hint{margin-top:10px;min-height:16px}
+body>main#controls header{margin-bottom:14px}
+#controls button:focus-visible,#controls input:focus-visible,#controls select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

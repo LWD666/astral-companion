@@ -1,0 +1,26 @@
+星轨伴行 · 流萤    Windows x64    2.2.0-rc.1
+
+1. 右键 ZIP，选择“全部解压”。请保留 web 文件夹和同目录的 DLL。
+2. 打开 Windows 版 Codex，进入聊天页并展宽窗口。
+3. 双击 AstralCompanion.exe。右下角托盘出现青色晶叶图标，即表示程序已启动。
+
+初次运行时，如果暂时没有可用的 Codex 区域，会先打开独立欣赏窗。
+关闭欣赏窗后，托盘程序仍在。切回 Codex 并留出右侧空间即可尝试跟随。
+双击托盘图标可隐藏或显示。右击可切换陪伴、专注、昼夜背景和帧率。
+要停止运行，右击托盘图标，选择“退出陪伴”，并关闭单独打开的欣赏窗。
+
+没有看到流萤？
+· 点任务栏右下角的上箭头，找到星轨伴行，检查“显示陪伴层”。
+· 右击图标选择“打开独立欣赏窗”，也可双击 web 文件夹内的 preview.html。
+· 回复选项、弹窗、窗口太窄或无法识别输入框时，陪伴层可能暂时隐藏。
+· 需要 64 位 Windows、.NET Framework 4.8、Microsoft Edge WebView2 运行时及 WebGL 2。
+· 若缺少 WebView2，请从微软官网安装 Evergreen Runtime，再重新启动。
+  https://developer.microsoft.com/microsoft-edge/webview2/
+· 如果系统发出安全提示，请核对来源及 SHA-256。请勿关闭安全防护。
+
+无需 Python 或管理员权限运行本程序。设置和缓存位于
+%LOCALAPPDATA%\AstralCompanion\Firefly
+本程序不改 Codex 安装文件，不读取聊天正文。退出后可直接移除解压目录。
+
+本作品为非官方同人创作，流萤角色版权归米哈游所有。
+仅限非商业个人免费体验，严禁商用与倒卖。程序许可见 LICENSE，资源条款见 ASSETS.md。

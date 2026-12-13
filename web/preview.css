@@ -1,0 +1,43 @@
+body{overflow:hidden;background:#0c1525;--ink:#e1f5f9;--dim:#8dacbf;--edge:#c4eafa35;--surface:#141e2cdd;--mist:#207a854d;--wash:#42528b53;--stars:#f0fcff45}
+body.light{background:#f2f6f9;--ink:#13283f;--dim:#4b7482;--edge:#35416020;--surface:#fff9;--mist:#a3ebed6e;--wash:#aaaee74d;--stars:#30abbd57}
+main{height:100vh;color:var(--ink);background:radial-gradient(ellipse at 34% 54%,var(--mist),transparent 55%),radial-gradient(ellipse at 68% 82%,var(--wash),transparent 64%);position:relative}
+main:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle at 19% 37%,var(--stars) .8px,transparent 1.3px),radial-gradient(circle at 39% 79%,var(--stars) .6px,transparent 1.4px);background-size:236px 212px,178px 271px;pointer-events:none}
+.brand,.caption,#status,#tune,#leave,#controls{position:absolute;z-index:2}
+.brand{top:30px;left:35px;display:flex;align-items:center;gap:14px;font-size:17px;letter-spacing:.2px;font-weight:600}
+.brand small,.caption small{display:block;font-size:10px;letter-spacing:2.3px;font-weight:400;color:var(--dim);margin-top:6px}
+.caption{bottom:38px;left:45px;font-family:"STSong","SimSun",serif;font-size:clamp(23px,2.5vw,46px);letter-spacing:6px}
+.caption small{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:11px;letter-spacing:2px;margin-top:12px}
+.dot{margin:0 5px;color:#48c2bf}
+#controls{right:36px;top:50%;transform:translateY(-50%);border:1px solid var(--edge);border-radius:24px;box-shadow:0 20px 80px #06112d20;max-height:calc(100vh - 128px);overflow:auto;scrollbar-width:thin}
+.scene{position:absolute;inset:0 330px 0 0;display:grid;place-items:center;pointer-events:none}
+#actor,.halo{grid-area:1/1;display:block;width:var(--width,92vmin);height:var(--width,92vmin);position:relative}
+.halo{width:calc(var(--width,92vmin)*.78);height:calc(var(--width,92vmin)*.78);border:1px solid var(--edge);border-radius:50%;transform:rotate(-26deg);background:radial-gradient(ellipse at 72% 31%,var(--mist),transparent 68%)}
+.halo:before,.halo:after{position:absolute;content:"";inset:-2.4%;border-radius:50%;border-top:1px solid var(--edge);border-right:1px solid transparent}
+.halo:after{inset:12% -24%;transform:rotate(-9deg);border-bottom:1px solid var(--edge);border-top:0}
+#tune,#leave{border:1px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer;border-radius:24px;right:31px;top:22px;padding:10px 12px;line-height:1}
+#leave{display:none;padding:14px 20px}
+#status{bottom:29px;right:38px;font-size:12px;letter-spacing:1px;color:var(--dim);font-variant-numeric:tabular-nums}
+.free .scene,.gallery .scene,.film .scene,.overlay .scene{inset:0}
+.free #controls,.gallery #controls,.gallery #tune,.film :is(#status,#tune,#controls,#leave),.overlay :is(.brand,.caption,#controls,#status,#leave,#tune,.halo),.clean :is(.brand,.caption,.halo,#status,#tune,#leave,#controls){display:none}
+.gallery:not(.film) #leave{display:block}
+.focus #actor{border-radius:50%;background:var(--mist);border:1px solid var(--edge)}
+.focus .halo{display:none}
+html:has(body.overlay),.overlay,.overlay main,.clean,.clean main{background:transparent!important}
+.overlay main:before,.clean main:before,.nostars main:before{content:none}
+.overlay #actor,.clean #actor{width:100%;height:100%;border:none}
+@media(max-width:920px){.scene{inset:0}.brand{left:14px;top:20px}.caption{left:22px;bottom:25px}#controls{right:11px}#status{bottom:8px;right:12px;font-size:10px}}
+
+body[data-sky] main{background:linear-gradient(180deg,#06102424,transparent 50%,#0911275a 89%,#07162bbf),var(--sky) right center/cover}
+body[data-sky].light main{background:linear-gradient(180deg,#f9ffff2e,transparent 50%,#eaf8ff46 90%,#e7f1fdd1),var(--sky) right center/cover}
+body[data-sky] #controls{background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(23px);border-color:var(--edge)}
+body[data-sky] :is(.caption,.brand,#status){text-shadow:0 2px 11px var(--surface)}
+body[data-sky] #status{color:var(--ink);font-size:11px}
+body[data-sky] .caption small{color:var(--ink);text-shadow:0 1px 4px var(--surface)}
+body[data-sky] .halo{opacity:.63}
+@media(max-width:1140px),(max-height:610px){.caption{display:none}}
+@media(prefers-reduced-transparency:reduce){body[data-sky] #controls{background:var(--paper)}}
+
+/* Keep decorative orbit lines inside the viewport, including portrait preview windows. */
+main{overflow:clip}
+@media(max-width:1360px) and (min-width:921px){.caption{left:27px;bottom:30px;font-size:26px;letter-spacing:5px}}
+@media(max-width:485px){.brand{font-size:14px;gap:8px}.brand small{font-size:9px}.brand img{width:34px;height:34px}#tune,#leave{right:14px;top:16px}#controls{width:min(316px,calc(100vw - 22px))}}
