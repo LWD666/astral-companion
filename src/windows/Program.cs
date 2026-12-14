@@ -264,6 +264,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
    bool usable=candidate&&!desktopPaused&&prefs.visible&&!SystemInformation.HighContrast;
    if(!usable)geometry.Pause();
    var measured=usable&&!Program.Test?geometry.Read(h,destination,focused):null;
+   cardTick.Interval=geometry.PanelInterval;
    cardTick.Enabled=usable&&focused&&!Program.Test&&geometry.WatchingCard;
    var p=prefs.Copy();p.visible=false;
    var bounds=Rectangle.Empty;var box=Rectangle.Empty;
@@ -544,6 +545,11 @@ async Task BenchOverlay(){
     var rows=new List<Rectangle>{new Rectangle(2172,120,375,35),new Rectangle(2172,157,375,36),
         new Rectangle(2197,157,325,36),new Rectangle(2172,435,375,148)};
     Require(Clearance.CardBounds(frame,rows,1.25)==new Rectangle(2171,107,377,489),"frame follows card padding");
+    rows.Insert(0,new Rectangle(2172,107,375,489));
+    bool wrapper;
+    Require(Clearance.CardBounds(frame,rows,1.25,out wrapper)==new Rectangle(2171,107,377,489)&&wrapper,
+            "exposed card container counted only once");
+    Require(Clearance.SplitArea(frame,panes,tabs,bottom,1.25).IsEmpty,"restored editor overrides stale preview tab");
     tabs.Clear();
     Require(Clearance.SplitArea(frame,panes,tabs,bottom,1.25).IsEmpty,"reject overlapping chat editor");
     var narrow=new Rectangle(-1600,12,1400,900);
@@ -647,6 +653,77 @@ async Task BenchOverlay(){
     guard.Snapshot(IntPtr.Zero,scene,true);
     Require(!await pending&&!guard.WatchingCard,"late card read ignored");
  }
+ async Task TestSplitLatency(Preferences cfg,Rectangle scene,Rectangle actor){
+    // Same top-level window. The old element is detached and the new
+    // layout can have a different element, position, shape and size.
+    var host=target;
+    var guard=new Guard();
+    var wide=new Rectangle(scene.Left+1275,102,1285,1278);
+    var small=new Rectangle(scene.Left+2171,107,377,489);
+    int layout=1;
+    Func<IntPtr,Clearance> locate=h=>{
+      int type=Volatile.Read(ref layout);
+      if(type<0)return null;
+      Rectangle area=type==1?wide:small;
+      return new Clearance{owner=h,window=scene,panel=area,document=type==1,
+        cardReader=()=>Volatile.Read(ref layout)==type?area:Rectangle.Empty};
+    };
+    var doc=locate(host);
+    guard.Snapshot(host,scene,true);guard.Accept(doc);
+    Require(guard.WatchingCard&&guard.PendingCard()==null,"live split watched without caching a large hole");
+    cfg.geometry=PlaceScene(scene,actor,doc,1.25,false);
+    ApplyFrame(cfg,scene,actor,true);await Task.Delay(95);
+    var shrink=new List<int>();var expand=new List<int>();
+    using(var timer=new System.Windows.Forms.Timer{Interval=guard.PanelInterval}){
+      timer.Tick+=async delegate{
+        if(await guard.PollCard(host,locate)){
+          timer.Interval=guard.PanelInterval;
+          cfg.geometry=PlaceScene(scene,actor,guard.Snapshot(host,scene,true),1.25,false);
+          ApplyFrame(cfg,scene,actor,true);
+        }
+      };
+      timer.Start();
+      try{
+        for(int i=0;i<12;i++){
+          int want=i%2;
+          var box=want==0?small:wide;
+          await Task.Delay(5+2*i);
+          await core.ExecuteScriptAsync(@"(([x,y,w,h,round])=>{
+            window.splitSeen=false;
+            requestAnimationFrame(function check(){
+              const el=document.getElementById('reading-frame'), b=el.getBoundingClientRect();
+              const path=document.querySelector('main').style.clipPath.replace(/\s/g,'');
+              if(!el.hidden&&b.left===x&&b.top===y&&b.width===w&&b.height===h&&
+                 parseInt(el.style.borderRadius)===round&&path.includes('M'+(x+round)+y+'H'))
+                window.splitSeen=true;
+              else requestAnimationFrame(check);
+            });
+          })("+Program.Json.Serialize(new[]{box.Left-scene.Left,box.Top,box.Width,box.Height,want==0?20:0})+")");
+          var watch=Stopwatch.StartNew();
+          Volatile.Write(ref layout,want);
+          while(await core.ExecuteScriptAsync("window.splitSeen")!="true"){
+            if(watch.ElapsedMilliseconds>1200)throw new Exception("split transition timeout");
+            await Task.Delay(5);
+          }
+          (want==0?shrink:expand).Add((int)watch.ElapsedMilliseconds);
+          if(i==0)using(var ms=new MemoryStream()){
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,ms);
+            ms.Position=0;
+            using(var image=new Bitmap(ms))
+              Require(image.GetPixel(1800,800).A>0&&image.GetPixel(2280,200).A==0&&
+                Mint(image.GetPixel(2171,300))&&!Mint(image.GetPixel(1275,300)),
+                "old split removed, compact frame and cutout aligned");
+          }
+        }
+      }finally{timer.Stop();}
+    }
+    Program.Log("split to card WebView frame (ms) "+Program.Json.Serialize(shrink));
+    Program.Log("card to split WebView frame (ms) "+Program.Json.Serialize(expand));
+    Volatile.Write(ref layout,-1);
+    Require(await guard.PollCard(host,locate)&&guard.Snapshot(host,scene,true)==null&&
+            guard.PendingCard()==null,"detached split without replacement clears immediately");
+    guard.Pause();
+ }
  async Task TestSwitch(Form sample,int size){
     var scene=new Rectangle(-15000,0,2560,1380);
     var test=new Preferences{size=size,depth=size==150?50:88,theme="dark"};
@@ -705,6 +782,7 @@ async Task BenchOverlay(){
       var frames=Program.Json.Deserialize<int[]>(counts);
       Require(frames[0]>10&&frames[1]==0,"stable actor, background and WebView on every sampled frame");
       await TestCardLatency(test,scene,actor);
+      await TestSplitLatency(test,scene,actor);
       await TestReadingMask(test,scene,actor);
       await CheckCanvas("Windows-Switch-"+size);
       Park();await Task.Delay(300);

@@ -81,6 +81,7 @@ internal sealed class Clearance {
  internal static Rectangle SplitArea(Rectangle frame,List<Rectangle> containers,List<int> anchors,Rectangle edit,double scale){
    var split=Rectangle.Empty;
    foreach(var pane in containers){
+     if(!edit.IsEmpty&&edit.Right>pane.Left+4*scale)continue;
      // A separate composer on the left, a divider or the start of a tab
      // strip identifies a split. A full page with one sidebar is not enough.
      bool confirmed=!edit.IsEmpty&&edit.Right<=pane.Left+4*scale;
@@ -94,15 +95,29 @@ internal sealed class Clearance {
  // In ChatGPT the right card exposes full-width row groups, with the
  // background extending 10 DIP above and below the visible controls.
  internal static Rectangle CardBounds(Rectangle frame,List<Rectangle> groups,double scale){
-   var rows=Rectangle.Empty;
+   bool wrapper;
+   return CardBounds(frame,groups,scale,out wrapper);
+ }
+ internal static Rectangle CardBounds(Rectangle frame,List<Rectangle> groups,double scale,out bool wrapper){
+   wrapper=false;
+   var first=Rectangle.Empty;
+   var children=Rectangle.Empty;
    int count=0;
    foreach(var row in groups){
      if(!CardRow(frame,row,scale))continue;
-     if(!rows.IsEmpty&&(Math.Abs(row.Left-rows.Left)>3*scale||Math.Abs(row.Right-rows.Right)>3*scale))continue;
-     rows=rows.IsEmpty?row:Rectangle.Union(rows,row);
+     if(count==0)first=row;
+     else{
+       if(Math.Abs(row.Left-first.Left)>3*scale||Math.Abs(row.Right-first.Right)>3*scale)continue;
+       children=children.IsEmpty?row:Rectangle.Union(children,row);
+     }
      count++;
    }
    if(count<2)return Rectangle.Empty;
+   // Some Chromium trees expose the padded parent as the first Group.
+   // Count the padding once and watch that element directly in this case.
+   wrapper=first.Contains(children)&&Math.Abs(children.Top-first.Top-10*scale)<=3*scale&&
+           Math.Abs(first.Bottom-children.Bottom-10*scale)<=3*scale;
+   var rows=wrapper?children:Rectangle.Union(first,children);
    rows.Inflate(Math.Max(1,(int)Math.Round(scale)),(int)Math.Ceiling(10*scale));
    return Rectangle.Intersect(rows,frame);
  }
@@ -114,10 +129,10 @@ internal sealed class Clearance {
      row.Left>=frame.Left+frame.Width*.52&&row.Top>=frame.Top+76*scale&&
      row.Height>=18*scale&&row.Height<=frame.Height*.93;
  }
- void BindCard(AutomationElement row,double scale){
+ void BindCard(AutomationElement row,double scale,bool wrapper){
    if(row==null||panel.IsEmpty)return;
    try{
-     var parent=TreeWalker.RawViewWalker.GetParent(row,Query(true));
+     var parent=wrapper?row:TreeWalker.RawViewWalker.GetParent(row,Query(true));
      if(parent==null)return;
      var original=AsBox(parent.Cached.BoundingRectangle);
      var expected=panel;
@@ -134,36 +149,42 @@ internal sealed class Clearance {
      };
    }catch(Exception){cardReader=null;}
  }
- // One UIA property read in steady state. Rebind only if Chromium replaced
- // the card. Avoid sending a complete editor measurement through this path.
- internal Clearance RefreshCard(){
+ // Track the actual document host. A document can be detached while the
+ // ChatGPT top-level HWND stays unchanged. The editor moving back across
+ // the divider is a second signal when Chromium retains the old element.
+ void BindSplit(AutomationElement pane,double scale){
+   var frame=window;
+   var edit=boundEditor;
+   cardReader=delegate{
+     var rect=AsBox(pane.Current.BoundingRectangle);
+     if(!SplitCandidate(frame,rect,scale))return Rectangle.Empty;
+     if(edit!=null){
+       var current=AsBox(edit.Current.BoundingRectangle);
+       if(current.IsEmpty||current.Right>rect.Left+4*scale)return Rectangle.Empty;
+     }
+     return Rectangle.Intersect(frame,rect);
+   };
+ }
+ // Moving between a split and a card is a layout replacement, not a
+ // height change. Rebuild the type and bounds together, never copy flags
+ // from the old view into a new one.
+ internal Clearance RefreshCard(Func<IntPtr,Clearance> locate=null){
    Rectangle box;
    try{box=cardReader();}catch(Exception){box=Rectangle.Empty;}
-   if(!box.IsEmpty&&panel==box)return this;
-   var next=(Clearance)MemberwiseClone();
-   if(!box.IsEmpty){
-     next.panel=box;return next;
-   }
-   try{
+   if(box.IsEmpty){
+     if(locate!=null)return locate(owner);
      if(Native.GetForegroundWindow()!=owner)return null;
-     var root=AutomationElement.FromHandle(owner);
-     var scale=Math.Max(1,Native.GetDpiForWindow(owner)/96.0);
-     var rows=new List<Rectangle>();
-     AutomationElement first=null;
-     using(Query(true).Activate()){
-       var onlyGroups=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Group);
-       foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,onlyGroups)){
-         var b=AsBox(e.Cached.BoundingRectangle);
-         if(!CardRow(window,b,scale))continue;
-         if(first==null)first=e;
-         rows.Add(b);
-       }
-     }
-     next.panel=CardBounds(window,rows,scale);
-     if(next.panel.IsEmpty)return null;
-     next.cardReader=null;next.BindCard(first,scale);
-     return next;
-   }catch(Exception){return null;}
+     var found=Measure(owner,true);
+     return found.panel.IsEmpty?null:found;
+   }
+   if(panel==box)return this;
+   var next=(Clearance)MemberwiseClone();
+   next.panel=box;return next;
+ }
+ static Condition LayoutTypes(){
+   var types=new[]{ControlType.Group,ControlType.Pane,ControlType.Document,ControlType.Custom,
+                   ControlType.TabItem,ControlType.Separator,ControlType.Thumb,ControlType.Edit};
+   return new OrCondition(Array.ConvertAll(types,t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)));
  }
  internal void SetMargin(int far,List<Rectangle> rightControls,double scale){
    panel=Rectangle.Empty;
@@ -181,7 +202,7 @@ internal sealed class Clearance {
    blocked=guard>window.Right-95*scale;
    reason=blocked?"wide content":"ready";
  }
- internal static Clearance Measure(IntPtr target) {
+ internal static Clearance Measure(IntPtr target,bool layoutOnly=false) {
    var info=new Clearance{owner=target};
    var sw=Stopwatch.StartNew();
    try{
@@ -198,11 +219,12 @@ internal sealed class Clearance {
      var buttons=new List<Rectangle>();
      var rightControls=new List<Rectangle>();
      var containers=new List<Rectangle>();
+     var paneElements=new List<AutomationElement>();
      var anchors=new List<int>();
      var edits=new List<KeyValuePair<Rectangle,AutomationElement>>();
      using(cache.Activate()){
        // A single batched request instead of polling individual messages.
-       var all=root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
+       var all=root.FindAll(TreeScope.Descendants,layoutOnly?LayoutTypes():Condition.TrueCondition);
        foreach(AutomationElement e in all){
          var props=e.Cached;
          var b=AsBox(props.BoundingRectangle);
@@ -221,7 +243,7 @@ internal sealed class Clearance {
          // new permanent reading columns or as a second chat composer.
          if(!info.popup.IsEmpty&&info.popup.Contains(b))continue;
          if((type==ControlType.Group||type==ControlType.Pane||type==ControlType.Document||type==ControlType.Custom)&&
-            SplitCandidate(frame,b,scale))containers.Add(b);
+            SplitCandidate(frame,b,scale)){containers.Add(b);paneElements.Add(e);}
          if(type==ControlType.TabItem&&b.Top<frame.Top+100*scale)anchors.Add(b.Left);
          if((type==ControlType.Separator||type==ControlType.Thumb)&&b.Height>frame.Height*.60&&b.Width<=16*scale)
            anchors.Add(b.Right);
@@ -256,9 +278,15 @@ internal sealed class Clearance {
      }
      info.SetMargin(far,rightControls,scale);
      var split=SplitArea(frame,containers,anchors,info.editor,scale);
-     var card=CardBounds(frame,groups,scale);
-     if(!split.IsEmpty){info.panel=split;info.document=true;}
-     else if(!card.IsEmpty){info.panel=card;info.BindCard(cardRow,scale);}
+     bool wrapper;
+     var card=CardBounds(frame,groups,scale,out wrapper);
+     if(!split.IsEmpty){
+       info.panel=split;info.document=true;
+       for(int i=0;i<containers.Count;i++){
+         if(Rectangle.Intersect(frame,containers[i])==split){info.BindSplit(paneElements[i],scale);break;}
+       }
+     }
+     else if(!card.IsEmpty){info.panel=card;info.BindCard(cardRow,scale,wrapper);}
      if(info.boundEditor==null)info.reason="no editor";
    }catch(Exception){info.guard=info.window.Left;info.reason="geometry unavailable";}
    finally{info.elapsed=(int)sw.ElapsedMilliseconds;}
@@ -310,13 +338,13 @@ internal sealed class Guard {
   // Rapid A/B switches should not briefly uncover an already known card.
   // Store only the rectangle, never an editor or a UIA object. A hit does
   // not satisfy the measurement request or delay a fresh foreground scan.
-  struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;internal bool document;}
+  struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;}
   readonly List<Card> cards=new List<Card>(3);
   internal Clearance PendingCard(){
     if(uncertain.IsRunning)return null;
     foreach(var entry in cards){
       if(entry.owner==observed&&entry.window==bounds&&unchecked((uint)(Environment.TickCount-entry.tick))<8000)
-        return new Clearance{owner=observed,window=bounds,panel=entry.panel,document=entry.document};
+        return new Clearance{owner=observed,window=bounds,panel=entry.panel};
     }
     return null;
   }
@@ -325,52 +353,59 @@ internal sealed class Guard {
   IntPtr observed;
   Rectangle bounds;
   readonly Stopwatch timer=Stopwatch.StartNew(),valid=Stopwatch.StartNew(),uncertain=new Stopwatch();
+  readonly Stopwatch replacing=new Stopwatch();
   bool fullCheck,passive,retry,warm,refreshNow;
   bool cardBusy;
   internal Action Completed;
-  internal bool WatchingCard{get{return !passive&&last!=null&&last.cardReader!=null&&!last.document;}}
+  internal bool WatchingCard{get{return !passive&&last!=null&&last.cardReader!=null;}}
+  internal int PanelInterval{get{return last!=null&&last.document?15:32;}}
   void NotifyWhenReady(){
     var notify=Completed;
     if(notify!=null)work.ContinueWith(t=>notify(),TaskScheduler.FromCurrentSynchronizationContext());
   }
   void RememberCard(Clearance got){
     cards.RemoveAll(c=>c.owner==observed);
-    if(!got.panel.IsEmpty){
+    // A cached document would cut out half the next page. Only use a
+    // compact card as a temporary hint while a window is reactivated.
+    if(!got.document&&!got.panel.IsEmpty){
       if(cards.Count==3)cards.RemoveAt(0);
-      cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,document=got.document,tick=Environment.TickCount});
+      cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,tick=Environment.TickCount});
     }
   }
   // Called on the WinForms thread. One outstanding property read at most,
   // even if an accessibility provider hangs. Discard stale completions.
-  internal async Task<bool> PollCard(IntPtr h){
+  internal async Task<bool> PollCard(IntPtr h,Func<IntPtr,Clearance> locate=null){
     if(cardBusy||!WatchingCard||h!=observed)return false;
     var saved=last;int epoch=generation;
     cardBusy=true;
     Clearance next;
-    try{next=await Task.Run(()=>saved.RefreshCard());}
+    try{next=await Task.Run(()=>saved.RefreshCard(locate));}
     finally{cardBusy=false;}
     if(epoch!=generation||saved!=last||next==saved)return false;
     // A full measurement started before this height change may still be
     // returning the previous page. Never let it roll back a newer frame.
     generation++;
-    if(next==null){
+    if(next==null||next.owner!=observed||next.window!=bounds){
       cards.RemoveAll(c=>c.owner==observed);
-      saved.cardReader=null;refreshNow=true;
+      replacing.Restart();
+      last=null;refreshNow=true;
     }else{
       last=next;RememberCard(next);
-      if(next.cardReader==null)refreshNow=true;
+      if(next.cardReader!=saved.cardReader||next.cardReader==null||next.document!=saved.document)
+        refreshNow=true;
     }
     return true;
   }
   internal string Status {get{return last==null?"measuring":last.reason;}}
   public void Pause(){
     if(observed!=IntPtr.Zero){generation++;observed=IntPtr.Zero;last=null;}
-    passive=false;retry=false;warm=false;refreshNow=false;uncertain.Reset();
+    passive=false;retry=false;warm=false;refreshNow=false;uncertain.Reset();replacing.Reset();
   }
   // Keep the latest mask for this HWND only. A confirmed obstruction
   // replaces it immediately. Neither a miss nor a dialog hides the HWND.
   internal void Accept(Clearance got){
     if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked||!got.panel.IsEmpty)){
+      if(got.cardReader!=null)replacing.Reset();
       RememberCard(got);
       last=got;timer.Restart();if(fullCheck)valid.Restart();
       retry=false;uncertain.Reset();
@@ -419,11 +454,15 @@ internal sealed class Guard {
     }
     var interval=retry?(last==null?580:120):last==null?0:WatchingCard?Math.Max(940,last.elapsed*6):
                  !last.panel.IsEmpty?Math.Max(600,last.elapsed*5):last.Ok?710:1400;
+    // When the old view disappears before the new one is mounted, give
+    // the next few regular ticks a chance to bind it, then back off.
+    bool reacquire=replacing.IsRunning&&replacing.ElapsedMilliseconds<550&&!WatchingCard;
+    if(reacquire)interval=Math.Min(interval,65);
     if(work==null&&(refreshNow||timer.ElapsedMilliseconds>=interval)){
       activeGeneration=generation;
       var saved=last;
       // The top of a new file list may not intersect any actor probe.
-      fullCheck=refreshNow||retry||last==null||!last.Ok||!last.popup.IsEmpty||!last.panel.IsEmpty||destination.IsEmpty||
+      fullCheck=refreshNow||reacquire||retry||last==null||!last.Ok||!last.popup.IsEmpty||!last.panel.IsEmpty||destination.IsEmpty||
                 valid.ElapsedMilliseconds>Math.Max(1600,last.elapsed*9);
       refreshNow=false;
       bool refresh=fullCheck;
