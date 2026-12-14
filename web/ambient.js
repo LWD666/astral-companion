@@ -29,7 +29,7 @@
  function veil(g,rect,edge,editor,k,scale){
    const [x,y,aw,ah]=rect.actor;
    const w=g.canvas.width,h=g.canvas.height, pixels=g.createImageData(w,h);
-   const m=rect.popup,panel=rect.panel;
+   const m=rect.popup;
    for(let ix=0;ix<w;ix++){
      const px=x+(ix+.5)*aw/w;
      // Keep a faint continuous silhouette across the reading column. The
@@ -38,15 +38,25 @@
      for(let iy=0;iy<h;iy++){
        const py=y+(iy+.5)*ah/h;
        let v=fade(px,py,editor,22*k,46*k);
-       if(panel)v*=.18+.82*fade(px,py,panel,8*k,34*k);
        if(m&&m.length===4)v*=fade(px,py,m,0,23*k);
        pixels.data[4*(iy*w+ix)+3]=Math.round(255*a*v);
      }
    }
    g.putImageData(pixels,0,0);
  }
+ // The host text must remain untouched by both the sky and the character.
+ // The two gradients add outside the rectangle and are both zero inside.
+ // CSS resolves them synchronously, without replacing either image mask.
+ function protectPanel(parent,panel,k){
+   if(!panel){parent.style.maskImage='none';return}
+   const [l,t,r,b]=panel, pad=Math.ceil(12*k), feather=Math.ceil(36*k);
+   const axis=(direction,start,end)=>
+     'linear-gradient(to '+direction+',#000 '+(start-pad-feather)+'px,transparent '+(start-pad)+
+     'px,transparent '+(end+pad)+'px,#000 '+(end+pad+feather)+'px)';
+   parent.style.maskImage=axis('right',l,r)+','+axis('bottom',t,b);
+ }
  const wall=document.createElement('div');
- let key='',color='',skyMask='',revision=0;
+ let key='',color='',skyMask='',panelKey='',revision=0;
  // Leave the current mask in place until its replacement is decoded.
  // Switching twice during decode must never restore the older page.
  async function replaceMask(surface,url,version){
@@ -62,7 +72,12 @@
  function draw(rect,s,dark){
    if(!rect)return;
    const [w,h]=rect.client,[x,y,aw,ah]=rect.actor,[l,t,right,bottom]=rect.composer;
-   const k=rect.scale,outer=rect.protectedRight,layout=JSON.stringify([rect.client,rect.actor,rect.composer,outer,k,rect.external,rect.popup,rect.panel,s.scene,s.depth,s.mode,dark]);
+   const k=rect.scale,outer=rect.protectedRight,layout=JSON.stringify([rect.client,rect.actor,rect.composer,outer,k,rect.external,rect.popup,s.scene,s.depth,s.mode,dark]);
+   const panel=rect.external?null:rect.panel, protection=JSON.stringify([panel,k]);
+   if(panelKey!==protection){
+     protectPanel(document.getElementById('scene').parentElement,panel,k);
+     panelKey=protection;
+   }
    if(key===layout)return;
    const surface=document.getElementById('scene'),actor=document.getElementById('actor');
    key=layout;revision++;

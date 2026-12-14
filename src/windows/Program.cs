@@ -506,6 +506,42 @@ async Task BenchOverlay(){
     Require(page.Ok&&page.panel.IsEmpty,"closing tools clears only the mask");
     page.SetMargin(2522,tools,1.25);
     Require(page.blocked,"wide reading column remains protected");
+    var card=new Rectangle(2171,107,377,582);
+    Require(Clearance.SideBox(frame,card,1.25,true)&&
+            Clearance.SideBox(frame,new Rectangle(2234,165,238,24),1.25,false)&&
+            !Clearance.SideBox(frame,new Rectangle(2463,56,36,36),1.25,false),"right card and top file row, excluding title bar");
+    var partial=new Clearance{owner=new IntPtr(1),window=frame};
+    partial.SetMargin(0,new List<Rectangle>{card},1.25);
+    var guard=new Guard();
+    guard.Snapshot(partial.owner,frame,true);guard.Accept(partial);
+    Require(guard.Snapshot(partial.owner,frame,true)==partial&&partial.panel==card,"panel without editor");
+    guard.Snapshot(new IntPtr(2),frame,true);
+    Require(guard.PendingCard()==null,"no card leakage across windows");
+    guard.Snapshot(partial.owner,frame,true);
+    Require(guard.PendingCard().panel==card,"preserve card during rapid return");
+    guard.Snapshot(partial.owner,bottom,true);
+    Require(guard.PendingCard()==null,"window resize discards card");
+ }
+ async Task TestReadingMask(Preferences cfg,Rectangle scene,Rectangle actor){
+    // Sample only the synthetic transparent WebView, never the desktop.
+    var rect=new Rectangle(2171,107,377,1203);
+    foreach(int height in new[]{582,rect.Height,0}){
+      cfg.geometry.panel=height==0?null:new[]{rect.X,rect.Y,rect.Right,rect.Top+height};
+      ApplyFrame(cfg,scene,actor,true);await Task.Delay(230);
+      using(var ms=new MemoryStream()){
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,ms);
+        ms.Position=0;
+        using(var bitmap=new Bitmap(ms)){
+          int peak=0;
+          for(int y=rect.Top;y<rect.Top+height;y+=5)
+            for(int x=rect.Left;x<rect.Right;x+=5)peak=Math.Max(peak,(int)bitmap.GetPixel(x,y).A);
+          Require(peak==0&&bitmap.GetPixel(2030,400).A>0&&
+                  (height!=0||bitmap.GetPixel(2290,170).A>0)&&
+                  (height==rect.Height||bitmap.GetPixel(2360,1020).A>0),
+                  "panel height "+height+" clear text, visible surroundings and restoration");
+        }
+      }
+    }
  }
  async Task TestSwitch(Form sample,int size){
     var scene=new Rectangle(-15000,0,2560,1380);
@@ -564,6 +600,7 @@ async Task BenchOverlay(){
       Program.Log("sampled frames / unstable frames "+counts);
       var frames=Program.Json.Deserialize<int[]>(counts);
       Require(frames[0]>10&&frames[1]==0,"stable actor, background and WebView on every sampled frame");
+      await TestReadingMask(test,scene,actor);
       await CheckCanvas("Windows-Switch-"+size);
       Park();await Task.Delay(300);
       var still=await Timing();await Task.Delay(300);

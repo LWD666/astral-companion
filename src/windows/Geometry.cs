@@ -55,14 +55,31 @@ internal sealed class Clearance {
    }
    return Rectangle.Empty;
  }
- // Keep the detached tools separate: they only affect local opacity.
+ // The files/sources card starts above the regular conversation. Keep its
+ // bounds even when the composer is outside the accessibility tree.
+ internal static bool SideBox(Rectangle frame,Rectangle b,double scale,bool container){
+   if(b.Top<frame.Top+76*scale||b.Top>=frame.Bottom||b.Left<frame.Left+frame.Width*.52)return false;
+   if(container){
+     // A structural wrapper can cover an empty split pane. Only accept a
+     // docked card here. Wider documents are protected by their contents.
+     return b.Right>=frame.Right-46*scale&&b.Right<=frame.Right+8*scale&&
+            b.Width>=136*scale&&b.Width<=Math.Min(400*scale,frame.Width*.42)&&
+            b.Height>=48*scale&&b.Height<frame.Height*.94;
+   }
+   return b.Right>frame.Left+frame.Width*.765;
+ }
  internal void SetMargin(int far,List<Rectangle> rightControls,double scale){
    panel=Rectangle.Empty;
    foreach(var b in rightControls){
-     if(b.Left>=composer.Right+16*scale)
-       panel=panel.IsEmpty?b:Rectangle.Union(panel,b);
+     if(composer.IsEmpty||b.Left>=composer.Right+8*scale||
+        (b.Left>=window.Left+window.Width*.68&&!b.IntersectsWith(composer))){
+       var visible=Rectangle.Intersect(b,window);
+       if(visible.Width>0&&visible.Height>0)
+         panel=panel.IsEmpty?visible:Rectangle.Union(panel,visible);
+     }
      else far=Math.Max(far,b.Right);
    }
+   if(composer.IsEmpty)return;
    guard=Math.Max(far+(int)Math.Ceiling(9*scale),composer.Right+(int)Math.Ceiling(23*scale));
    blocked=guard>window.Right-95*scale;
    reason=blocked?"wide content":"ready";
@@ -89,7 +106,7 @@ internal sealed class Clearance {
        foreach(AutomationElement e in all){
          var props=e.Cached;
          var b=AsBox(props.BoundingRectangle);
-         if(b.IsEmpty||!frame.IntersectsWith(b)||b.Bottom<frame.Top+frame.Height*.24)continue;
+         if(b.IsEmpty||!frame.IntersectsWith(b))continue;
          var type=props.ControlType;
          if(type==ControlType.Window||type==ControlType.Menu||type==ControlType.MenuItem||type==ControlType.ToolTip){
            if(b.Top>frame.Top+60*scale&&b.Right>frame.Left+frame.Width*.59){
@@ -103,6 +120,8 @@ internal sealed class Clearance {
          // UIA walks each menu before its children. Avoid treating its labels as
          // new permanent reading columns or as a second chat composer.
          if(!info.popup.IsEmpty&&info.popup.Contains(b))continue;
+         if((type==ControlType.Group||type==ControlType.Pane||type==ControlType.List)&&SideBox(frame,b,scale,true))
+           rightControls.Add(b);
          if(type==ControlType.Group)groups.Add(b);
          if(type==ControlType.Button)buttons.Add(b);
          if(type==ControlType.Edit)edits.Add(new KeyValuePair<Rectangle,AutomationElement>(b,e));
@@ -111,11 +130,9 @@ internal sealed class Clearance {
              type==ControlType.Table||type==ControlType.Tree||type==ControlType.ComboBox||
              type==ControlType.ListItem||type==ControlType.CheckBox||type==ControlType.TabItem||
              type==ControlType.ProgressBar||type==ControlType.Slider||type==ControlType.RadioButton){
-           if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale){
-             if(b.Left>frame.Left+frame.Width*.60&&b.Right>frame.Left+frame.Width*.80)
-               rightControls.Add(b);
-             else far=Math.Max(far,b.Right);
-           }
+           if(SideBox(frame,b,scale,false))rightControls.Add(b);
+           else if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale)
+             far=Math.Max(far,b.Right);
          }
        }
      }
@@ -124,12 +141,13 @@ internal sealed class Clearance {
        if(row.IsEmpty)continue;
        if(info.boundEditor!=null){
          // The old and new composers coexist briefly during navigation.
-         info.editor=Rectangle.Empty;info.reason="multiple editors";return info;
+         info.editor=info.composer=Rectangle.Empty;
+         info.SetMargin(far,rightControls,scale);info.reason="multiple editors";return info;
        }
        info.editor=edit.Key;info.boundEditor=edit.Value;info.composer=row;
      }
-     if(info.boundEditor==null){info.reason="no editor";return info;}
      info.SetMargin(far,rightControls,scale);
+     if(info.boundEditor==null)info.reason="no editor";
    }catch(Exception){info.guard=info.window.Left;info.reason="geometry unavailable";}
    finally{info.elapsed=(int)sw.ElapsedMilliseconds;}
    return info;
@@ -177,6 +195,18 @@ internal sealed class Clearance {
 }
 internal sealed class Guard {
   Clearance last;
+  // Rapid A/B switches should not briefly uncover an already known card.
+  // Store only the rectangle, never an editor or a UIA object. A hit does
+  // not satisfy the measurement request or delay a fresh foreground scan.
+  struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;}
+  readonly List<Card> cards=new List<Card>(3);
+  internal Clearance PendingCard(){
+    foreach(var entry in cards){
+      if(entry.owner==observed&&entry.window==bounds&&unchecked((uint)(Environment.TickCount-entry.tick))<8000)
+        return new Clearance{owner=observed,window=bounds,panel=entry.panel};
+    }
+    return null;
+  }
   Task<Clearance> work,retired;
   int generation,activeGeneration;
   IntPtr observed;
@@ -191,7 +221,12 @@ internal sealed class Guard {
   // Keep the latest mask for this HWND only. A confirmed obstruction
   // replaces it immediately. Neither a miss nor a dialog hides the HWND.
   internal void Accept(Clearance got){
-    if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked)){
+    if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked||!got.panel.IsEmpty)){
+      cards.RemoveAll(c=>c.owner==observed);
+      if(!got.panel.IsEmpty){
+        if(cards.Count==3)cards.RemoveAt(0);
+        cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,tick=Environment.TickCount});
+      }
       last=got;timer.Restart();if(fullCheck)valid.Restart();
       retry=false;uncertain.Reset();
     }else{
@@ -234,19 +269,20 @@ internal sealed class Guard {
         warm=fullCheck=true;activeGeneration=generation;
         work=Task.Run(()=>Clearance.Measure(h));
       }
-      return Snapshot(h,r.Area,false);
+      return Snapshot(h,r.Area,false)??PendingCard();
     }
-    var interval=retry?(last==null?580:120):last==null?0:last.Ok?710:1400;
+    var interval=retry?(last==null?580:120):last==null?0:!last.panel.IsEmpty?Math.Max(600,last.elapsed*5):last.Ok?710:1400;
     if(work==null&&(refreshNow||timer.ElapsedMilliseconds>=interval)){
       activeGeneration=generation;
       var saved=last;
-      fullCheck=refreshNow||retry||last==null||!last.Ok||!last.popup.IsEmpty||destination.IsEmpty||
-                valid.ElapsedMilliseconds>Math.Max(!last.panel.IsEmpty?2200:11500,last.elapsed*17);
+      // The top of a new file list may not intersect any actor probe.
+      fullCheck=refreshNow||retry||last==null||!last.Ok||!last.popup.IsEmpty||!last.panel.IsEmpty||destination.IsEmpty||
+                valid.ElapsedMilliseconds>Math.Max(1600,last.elapsed*9);
       refreshNow=false;
       bool refresh=fullCheck;
       work=Task.Run(()=>Native.GetForegroundWindow()!=h?null:refresh?Clearance.Measure(h):(saved.Recheck(destination)?saved:null));
     }
-    return Snapshot(h,r.Area,true);
+    return Snapshot(h,r.Area,true)??PendingCard();
   }
 }
 }
