@@ -29,7 +29,7 @@
  function veil(g,rect,edge,editor,k,scale){
    const [x,y,aw,ah]=rect.actor;
    const w=g.canvas.width,h=g.canvas.height, pixels=g.createImageData(w,h);
-   const m=rect.popup;
+   const m=rect.popup, original=rect.panelMode===2&&rect.panel;
    for(let ix=0;ix<w;ix++){
      const px=x+(ix+.5)*aw/w;
      // Keep a faint continuous silhouette across the reading column. The
@@ -38,22 +38,35 @@
      for(let iy=0;iy<h;iy++){
        const py=y+(iy+.5)*ah/h;
        let v=fade(px,py,editor,22*k,46*k);
+       if(original)v*=.18+.82*fade(px,py,original,8*k,34*k);
        if(m&&m.length===4)v*=fade(px,py,m,0,23*k);
        pixels.data[4*(iy*w+ix)+3]=Math.round(255*a*v);
      }
    }
    g.putImageData(pixels,0,0);
  }
- // The host text must remain untouched by both the sky and the character.
- // The two gradients add outside the rectangle and are both zero inside.
- // CSS resolves them synchronously, without replacing either image mask.
- function protectPanel(parent,panel,k){
-   if(!panel){parent.style.maskImage='none';return}
-   const [l,t,r,b]=panel, pad=Math.ceil(12*k), feather=Math.ceil(36*k);
-   const axis=(direction,start,end)=>
-     'linear-gradient(to '+direction+',#000 '+(start-pad-feather)+'px,transparent '+(start-pad)+
-     'px,transparent '+(end+pad)+'px,#000 '+(end+pad+feather)+'px)';
-   parent.style.maskImage=axis('right',l,r)+','+axis('bottom',t,b);
+ // Punch a single rounded hole through the shared sky/character parent.
+ // Keep the solid outline outside that clipped subtree. No fill or shadow.
+ const outline=document.createElement('div');
+ outline.id='reading-frame';
+ outline.setAttribute('aria-hidden','true');
+ Object.assign(outline.style,{position:'absolute',pointerEvents:'none',boxSizing:'border-box',zIndex:3});
+ function protectPanel(parent,panel,k,w,h,mode,documentPane){
+   if(!panel||mode===2){
+     outline.hidden=true;parent.style.clipPath='none';return;
+   }
+   const [l,t,r,b]=panel.map((n,i)=>clamp(Math.round(n),0,i%2?h:w));
+   if(r<=l||b<=t){outline.hidden=true;parent.style.clipPath='none';return}
+   const radius=documentPane?0:Math.min(Math.round(16*k),(r-l)/2,(b-t)/2);
+   const arc=radius?'A'+radius+' '+radius+' 0 0 1 ':'L';
+   const hole='M'+(l+radius)+' '+t+'H'+(r-radius)+arc+r+' '+(t+radius)+
+      'V'+(b-radius)+arc+(r-radius)+' '+b+'H'+(l+radius)+arc+l+' '+(b-radius)+
+      'V'+(t+radius)+arc+(l+radius)+' '+t+'Z';
+   parent.style.clipPath='path(evenodd,"M0 0H'+w+'V'+h+'H0Z'+hole+'")';
+   if(!outline.isConnected)document.body.appendChild(outline);
+   outline.hidden=mode===1;
+   Object.assign(outline.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px',
+      borderRadius:radius+'px',border:Math.max(2,Math.round(1.6*k))+'px solid #39c7af'});
  }
  const wall=document.createElement('div');
  let key='',color='',skyMask='',panelKey='',revision=0;
@@ -72,10 +85,11 @@
  function draw(rect,s,dark){
    if(!rect)return;
    const [w,h]=rect.client,[x,y,aw,ah]=rect.actor,[l,t,right,bottom]=rect.composer;
-   const k=rect.scale,outer=rect.protectedRight,layout=JSON.stringify([rect.client,rect.actor,rect.composer,outer,k,rect.external,rect.popup,s.scene,s.depth,s.mode,dark]);
-   const panel=rect.external?null:rect.panel, protection=JSON.stringify([panel,k]);
+   const panel=rect.external?null:rect.panel,mode=rect.panelMode||0;
+   const k=rect.scale,outer=rect.protectedRight,layout=JSON.stringify([rect.client,rect.actor,rect.composer,outer,k,rect.external,rect.popup,mode===2?panel:null,s.scene,s.depth,s.mode,dark]);
+   const protection=JSON.stringify([panel,k,w,h,mode,rect.document]);
    if(panelKey!==protection){
-     protectPanel(document.getElementById('scene').parentElement,panel,k);
+     protectPanel(document.getElementById('scene').parentElement,panel,k,w,h,mode,rect.document);
      panelKey=protection;
    }
    if(key===layout)return;

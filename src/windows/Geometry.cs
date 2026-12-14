@@ -21,6 +21,7 @@ internal sealed class Clearance {
  internal int guard,elapsed;
  // One transient menu envelope, never a list of text spans or a row mask.
  internal Rectangle popup,panel;
+ internal bool document;
  internal bool blocked;
  internal string reason="unavailable";
  internal bool Ok{get{return !blocked&&editor.Width>0&&guard>=editor.Right&&guard>window.Left&&guard<=window.Right;}}
@@ -68,6 +69,45 @@ internal sealed class Clearance {
    }
    return b.Right>frame.Left+frame.Width*.765;
  }
+ // A document page ends at different heights as it scrolls. Anchor its
+ // mask to the split container, not to the last visible text/image.
+ internal static bool SplitCandidate(Rectangle frame,Rectangle b,double scale){
+   return b.Left>=frame.Left+frame.Width*.24&&
+          b.Width>=Math.Max(280*scale,Math.Min(410*scale,frame.Width*.32))&&
+          Math.Abs(b.Right-frame.Right)<=24*scale&&Math.Abs(b.Bottom-frame.Bottom)<=32*scale&&
+          b.Top>=frame.Top-4*scale&&b.Top<=frame.Top+frame.Height*.22;
+ }
+ internal static Rectangle SplitArea(Rectangle frame,List<Rectangle> containers,List<int> anchors,Rectangle edit,double scale){
+   var split=Rectangle.Empty;
+   foreach(var pane in containers){
+     // A separate composer on the left, a divider or the start of a tab
+     // strip identifies a split. A full page with one sidebar is not enough.
+     bool confirmed=!edit.IsEmpty&&edit.Right<=pane.Left+4*scale;
+     if(!confirmed)foreach(int x in anchors)if(Math.Abs(x-pane.Left)<=18*scale){confirmed=true;break;}
+     // Prefer the content area below the tabs to the outer tab host.
+     if(confirmed&&(split.IsEmpty||pane.Top>split.Top||
+        (pane.Top==split.Top&&pane.Left<split.Left)))split=pane;
+   }
+   return split.IsEmpty?Rectangle.Empty:Rectangle.Intersect(frame,split);
+ }
+ // In ChatGPT the right card exposes full-width row groups, with the
+ // background extending 10 DIP above and below the visible controls.
+ internal static Rectangle CardBounds(Rectangle frame,List<Rectangle> groups,double scale){
+   var rows=Rectangle.Empty;
+   int count=0;
+   foreach(var row in groups){
+     var gap=frame.Right-row.Right;
+     if(gap<0||gap>22*scale||row.Width<180*scale||row.Width>400*scale||
+        row.Left<frame.Left+frame.Width*.52||row.Top<frame.Top+76*scale||
+        row.Height<18*scale||row.Height>frame.Height*.93)continue;
+     if(!rows.IsEmpty&&(Math.Abs(row.Left-rows.Left)>3*scale||Math.Abs(row.Right-rows.Right)>3*scale))continue;
+     rows=rows.IsEmpty?row:Rectangle.Union(rows,row);
+     count++;
+   }
+   if(count<2)return Rectangle.Empty;
+   rows.Inflate(Math.Max(1,(int)Math.Round(scale)),(int)Math.Ceiling(10*scale));
+   return Rectangle.Intersect(rows,frame);
+ }
  internal void SetMargin(int far,List<Rectangle> rightControls,double scale){
    panel=Rectangle.Empty;
    foreach(var b in rightControls){
@@ -99,6 +139,8 @@ internal sealed class Clearance {
      var groups=new List<Rectangle>();
      var buttons=new List<Rectangle>();
      var rightControls=new List<Rectangle>();
+     var containers=new List<Rectangle>();
+     var anchors=new List<int>();
      var edits=new List<KeyValuePair<Rectangle,AutomationElement>>();
      using(cache.Activate()){
        // A single batched request instead of polling individual messages.
@@ -120,6 +162,11 @@ internal sealed class Clearance {
          // UIA walks each menu before its children. Avoid treating its labels as
          // new permanent reading columns or as a second chat composer.
          if(!info.popup.IsEmpty&&info.popup.Contains(b))continue;
+         if((type==ControlType.Group||type==ControlType.Pane||type==ControlType.Document||type==ControlType.Custom)&&
+            SplitCandidate(frame,b,scale))containers.Add(b);
+         if(type==ControlType.TabItem&&b.Top<frame.Top+100*scale)anchors.Add(b.Left);
+         if((type==ControlType.Separator||type==ControlType.Thumb)&&b.Height>frame.Height*.60&&b.Width<=16*scale)
+           anchors.Add(b.Right);
          if((type==ControlType.Group||type==ControlType.Pane||type==ControlType.List)&&SideBox(frame,b,scale,true))
            rightControls.Add(b);
          if(type==ControlType.Group)groups.Add(b);
@@ -142,11 +189,15 @@ internal sealed class Clearance {
        if(info.boundEditor!=null){
          // The old and new composers coexist briefly during navigation.
          info.editor=info.composer=Rectangle.Empty;
-         info.SetMargin(far,rightControls,scale);info.reason="multiple editors";return info;
+         info.reason="multiple editors";break;
        }
        info.editor=edit.Key;info.boundEditor=edit.Value;info.composer=row;
      }
      info.SetMargin(far,rightControls,scale);
+     var split=SplitArea(frame,containers,anchors,info.editor,scale);
+     var card=CardBounds(frame,groups,scale);
+     if(!split.IsEmpty){info.panel=split;info.document=true;}
+     else if(!card.IsEmpty)info.panel=card;
      if(info.boundEditor==null)info.reason="no editor";
    }catch(Exception){info.guard=info.window.Left;info.reason="geometry unavailable";}
    finally{info.elapsed=(int)sw.ElapsedMilliseconds;}
@@ -198,12 +249,12 @@ internal sealed class Guard {
   // Rapid A/B switches should not briefly uncover an already known card.
   // Store only the rectangle, never an editor or a UIA object. A hit does
   // not satisfy the measurement request or delay a fresh foreground scan.
-  struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;}
+  struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;internal bool document;}
   readonly List<Card> cards=new List<Card>(3);
   internal Clearance PendingCard(){
     foreach(var entry in cards){
       if(entry.owner==observed&&entry.window==bounds&&unchecked((uint)(Environment.TickCount-entry.tick))<8000)
-        return new Clearance{owner=observed,window=bounds,panel=entry.panel};
+        return new Clearance{owner=observed,window=bounds,panel=entry.panel,document=entry.document};
     }
     return null;
   }
@@ -225,7 +276,7 @@ internal sealed class Guard {
       cards.RemoveAll(c=>c.owner==observed);
       if(!got.panel.IsEmpty){
         if(cards.Count==3)cards.RemoveAt(0);
-        cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,tick=Environment.TickCount});
+        cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,document=got.document,tick=Environment.TickCount});
       }
       last=got;timer.Restart();if(fullCheck)valid.Restart();
       retry=false;uncertain.Reset();

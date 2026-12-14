@@ -16,13 +16,14 @@ namespace Astral {
 internal class Preferences {
  public string mode="companion",anchor="bottom",theme="dark";
  public Surface.Placement geometry;
- public int depth=88;
+ public int depth=88,panelMode=0;
  public bool scene=true,rest=false;
  public bool visible=true,lights=true,particles=true,outside=false,hourglass=true;
  public int size=100,opacity=100,amount=100,offset=0,fps=60;
  internal Preferences Copy(){return (Preferences)MemberwiseClone();}
  internal void Clamp(){
    geometry=null;rest=false;
+   if(panelMode<0||panelMode>2)panelMode=0;
    depth=Math.Max(10,Math.Min(100,depth));
    if(mode!="focus")mode="companion";
    if(anchor!="top"&&anchor!="bottom")anchor="center";
@@ -211,8 +212,8 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
  }
  internal sealed class Placement {
    public int[] client,actor,composer,popup,panel;
-   public int protectedRight;
-   public bool external;
+   public int protectedRight,panelMode;
+   public bool external,document;
    public double scale;
  }
  static int[] LocalBox(Rectangle client,Rectangle box){
@@ -236,8 +237,10 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
      editor=measured.composer;
      edge=Math.Max(edge,measured.guard);
    }
-   return MapStage(area,box,editor,edge,dpi,outside,measured==null?Rectangle.Empty:measured.popup,
-                   measured==null?Rectangle.Empty:measured.panel);
+   var placement=MapStage(area,box,editor,edge,dpi,outside,measured==null?Rectangle.Empty:measured.popup,
+                           measured==null?Rectangle.Empty:measured.panel);
+   placement.document=measured!=null&&measured.document;
+   return placement;
  }
  void Track(){
    if(!ready||closing)return;
@@ -309,6 +312,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
      }
      return;
    }
+   if(cfg.geometry!=null)cfg.geometry.panelMode=cfg.panelMode;
    var key=Program.Json.Serialize(cfg);
    if(state==key&&active&&bounds==plane.Bounds&&plane.Visible&&plane.link.View.IsVisible){
      if(plane.Stack(target))return;
@@ -357,6 +361,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
    Item(it,"打开独立欣赏窗",false,delegate{Process.Start(Application.ExecutablePath,"--studio");});
    Item(it,"星空与湖面",prefs.scene,delegate{prefs.scene=!prefs.scene;Changed();});
    Selector(it,"背景浓度 (%)",null,new[]{30,50,70,88,100},prefs.depth,v=>prefs.depth=v);
+   Selector(it,"右栏显示",new[]{"流萤青边框","透明无边框","原景（保留背景）"},new[]{0,1,2},prefs.panelMode,v=>prefs.panelMode=v);
    Item(it,"沙漏与星砂",prefs.hourglass,delegate{prefs.hourglass=!prefs.hourglass;Changed();});
    it.Add(new ToolStripSeparator());
    Item(it,"有空间时优先停靠在窗外",prefs.outside,delegate{prefs.outside=!prefs.outside;Changed();});
@@ -521,27 +526,70 @@ async Task BenchOverlay(){
     Require(guard.PendingCard().panel==card,"preserve card during rapid return");
     guard.Snapshot(partial.owner,bottom,true);
     Require(guard.PendingCard()==null,"window resize discards card");
+    var pane=new Rectangle(1276,102,1284,1278);
+    var panes=new List<Rectangle>{pane};
+    var tabs=new List<int>{1285};
+    Require(Clearance.SplitCandidate(frame,pane,1.25)&&!Clearance.SplitCandidate(frame,frame,1.25)&&
+            !Clearance.SplitCandidate(frame,card,1.25),"split candidate excludes the root and narrow cards");
+    panes.Add(new Rectangle(1275,45,1285,1335));
+    Require(Clearance.SplitArea(frame,panes,tabs,Rectangle.Empty,1.25)==pane,
+            "split starts below tabs without an editor");
+    var rows=new List<Rectangle>{new Rectangle(2172,120,375,35),new Rectangle(2172,157,375,36),
+        new Rectangle(2197,157,325,36),new Rectangle(2172,435,375,148)};
+    Require(Clearance.CardBounds(frame,rows,1.25)==new Rectangle(2171,107,377,489),"frame follows card padding");
+    tabs.Clear();
+    Require(Clearance.SplitArea(frame,panes,tabs,bottom,1.25).IsEmpty,"reject overlapping chat editor");
+    var narrow=new Rectangle(-1600,12,1400,900);
+    var side=new Rectangle(-1030,92,830,820);
+    Require(Clearance.SplitCandidate(narrow,side,1.25)&&
+            Clearance.SplitArea(narrow,new List<Rectangle>{side},tabs,new Rectangle(-1500,812,420,64),1.25)==
+            side,"split left of center on a secondary screen");
+ }
+ static bool Mint(Color c){
+    return c.A==255&&Math.Abs(c.R-57)<3&&Math.Abs(c.G-199)<3&&Math.Abs(c.B-175)<3;
  }
  async Task TestReadingMask(Preferences cfg,Rectangle scene,Rectangle actor){
-    // Sample only the synthetic transparent WebView, never the desktop.
-    var rect=new Rectangle(2171,107,377,1203);
-    foreach(int height in new[]{582,rect.Height,0}){
-      cfg.geometry.panel=height==0?null:new[]{rect.X,rect.Y,rect.Right,rect.Top+height};
-      ApplyFrame(cfg,scene,actor,true);await Task.Delay(230);
+    // Capture only this transparent WebView on synthetic offscreen windows.
+    var card=new Rectangle(2171,107,377,489);
+    var tall=new Rectangle(2171,107,377,1203);
+    var split=new Rectangle(1276,102,1284,1278);
+    foreach(var box in new[]{card,tall,split,split,split,Rectangle.Empty}){
+      cfg.geometry.panel=box.IsEmpty?null:new[]{box.Left,box.Top,box.Right,box.Bottom};
+      cfg.geometry.document=box==split;
+      ApplyFrame(cfg,scene,actor,true);await Task.Delay(240);
       using(var ms=new MemoryStream()){
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,ms);
         ms.Position=0;
-        using(var bitmap=new Bitmap(ms)){
+        using(var image=new Bitmap(ms)){
+          if(box.IsEmpty){
+            Require(image.GetPixel(2290,170).A>0&&image.GetPixel(2360,1020).A>0,
+                    "panel closed restores the whole scene");
+            break;
+          }
           int peak=0;
-          for(int y=rect.Top;y<rect.Top+height;y+=5)
-            for(int x=rect.Left;x<rect.Right;x+=5)peak=Math.Max(peak,(int)bitmap.GetPixel(x,y).A);
-          Require(peak==0&&bitmap.GetPixel(2030,400).A>0&&
-                  (height!=0||bitmap.GetPixel(2290,170).A>0)&&
-                  (height==rect.Height||bitmap.GetPixel(2360,1020).A>0),
-                  "panel height "+height+" clear text, visible surroundings and restoration");
+          for(int y=box.Top+3;y<box.Bottom-3;y+=5)
+            for(int x=box.Left+3;x<box.Right-3;x+=5){
+              if(box!=split&&(x<box.Left+21||x>box.Right-21)&&(y<box.Top+21||y>box.Bottom-21))continue;
+              peak=Math.Max(peak,(int)image.GetPixel(x,y).A);
+            }
+          int midX=box.Left+box.Width/2,midY=box.Top+box.Height/2;
+          bool rim=Mint(image.GetPixel(midX,box.Top))&&Mint(image.GetPixel(midX,box.Bottom-1))&&
+                   Mint(image.GetPixel(box.Left,midY))&&Mint(image.GetPixel(box.Right-1,midY));
+          Program.Log("reading mask height "+box.Height+" mode "+cfg.panelMode+" peak alpha "+peak+" solid rim "+rim);
+          Require((cfg.panelMode==2?peak>40:peak==0)&&rim==(cfg.panelMode==0),"reading mask and border");
+          Require(image.GetPixel(box.Left-4,midY).A>0&&image.GetPixel(800,540).A>0,
+                  "no feathering outside the reading area");
+          if(box==card)Require(image.GetPixel(box.Left+1,box.Top+1).A>0&&
+             !Mint(image.GetPixel(box.Left+1,box.Top+1))&&image.GetPixel(midX,box.Bottom+4).A>0,
+             "rounded card and immediate background below");
+          if(cfg.size==100&&cfg.panelMode==0&&(box==card||box==split))
+            image.Save(Path.Combine(Program.Proof,box==card?"Frame-Card.png":"Frame-Document.png"),ImageFormat.Png);
         }
       }
+      if(box==split)cfg.panelMode=(cfg.panelMode+1)%3;
     }
+    Require(await core.ExecuteScriptAsync("document.querySelector('main').style.clipPath==='none'&&document.getElementById('reading-frame').hidden")=="true",
+            "reading frame removed after close");
  }
  async Task TestSwitch(Form sample,int size){
     var scene=new Rectangle(-15000,0,2560,1380);
