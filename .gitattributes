@@ -2,3 +2,4 @@
 *.ico binary
 *.png binary
 web/skin.js -text -diff
+adapters/dsh/lib/client.js -text -diff linguist-generated=true

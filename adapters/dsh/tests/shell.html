@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN" data-platform="win32"><head><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data:">
+<style>
+html,body,#app {height:100%;margin:0}
+body {font:15px/1.65 'Microsoft YaHei';--right:0px;--left:240px}
+#app {background:white}
+#app .mP3x-q_frame {grid-template-columns:var(--left) minmax(0,1fr) var(--right)}
+#app .wtg9ga_root {padding-inline:14px}
+.dim,.status,.hint{color:var(--dsw-alias-label-secondary);font-size:13px}
+.hint{margin:18px 0 8px 12px}
+.wnFoaW_sessionRow{height:37px}
+.caption-buttons{position:absolute;right:14px;top:0;font:14px/40px 'Segoe UI'}
+#app .AhNOcG_block{margin:0}
+#app .AhNOcG_banner{font-size:13px}
+#app .AhNOcG_block pre{padding:12px 16px}
+#app [data-session-panel]{padding:16px;line-height:2}
+#app [data-phase=hero] :is(.an3WzG_tabs,.an3WzG_headerActions){display:none}
+#app [data-rightbar-col] section{height:100%;padding:20px;box-sizing:border-box}
+#app [data-rightbar-col] [data-sidebar-right-panel]{--dsh-sidebar-right-panel-width:var(--right)}
+#app [data-sidebar-right-panel]:not([data-sidebar-right-open]){display:none}
+h1{font-size:26px;text-align:center;font-weight:500;margin:0 0 24px}
+#app [data-conversation-content]{--dsh-chat-content-width:800px;--dsh-composer-card-max-width:832px}
+#app [data-chat-flow]{gap:20px;margin-top:36px;box-sizing:border-box;padding:10px 18px}
+#app [data-message-bubble]{padding:12px 18px;align-self:flex-end;font-size:15px}
+#app [data-tool]{padding:11px 16px;font-size:14px}
+#app pre{font:15px/1.75 Consolas;margin:0}
+#app [data-composer-seat]{padding:16px 16px 20px}
+#app [data-composer-card]{margin:auto;padding:18px 22px 15px;gap:28px}
+input{background:transparent;color:inherit;border:none;font:inherit;outline:none}
+button{font:inherit}
+.send{border:0;border-radius:50%;font-size:21px;width:32px;height:32px;background:var(--dsw-alias-button-info-fill);color:var(--dsw-alias-label-on-color)}
+.toolbar,.status{display:flex;align-items:center;gap:18px}
+.status{font-size:12px;padding:2px 20px}
+.end{margin-left:auto}
+#app [data-phase="active"] h1,#app [data-phase="hero"] [data-chat-flow]{display:none}
+#panel{display:none}
+#panel.show{display:block;position:fixed;inset:4% 18%;overflow:auto;z-index:50;border-radius:18px;padding:10px 24px}
+article{position:fixed;right:360px;bottom:180px;width:305px;height:330px;z-index:38}
+body > button{position:absolute;right:50px;bottom:240px;z-index:12}
+</style></head>
+<body><div id="app"><div class="mP3x-q_frame">
+<div class="caption-buttons" aria-hidden="true">─　　　□　　　×</div>
+<div class="mP3x-q_drawerMask" data-sidebar-mask aria-hidden="true"></div>
+<div class="mP3x-q_sidebarCol"><div class="wtg9ga_root">
+<div class="wtg9ga_logoRow" data-window-drag><div class="wtg9ga_brand"><span class="wtg9ga_brandName">DeepSeek Harness</span></div>
+<button class="wtg9ga_iconButton wtg9ga_toggle" aria-label="收起侧栏">◫</button></div>
+<div class="wtg9ga_newSessionRow"><button class="wtg9ga_newSession">＋　新会话</button></div>
+<div class="wtg9ga_scrollRegion">
+<div class="wtg9ga_scrollArea" data-sidebar-scrollport>
+<nav class="wtg9ga_panelList"><button class="wtg9ga_panelRow">⌕　搜索</button><button class="wtg9ga_panelRow">▦　工作区</button></nav>
+<div class="wtg9ga_regionArea"><div class="hint" data-sidebar-workspace-header>最近会话</div>
+<div data-sidebar-list-area>
+<div class="wnFoaW_sessionRow wnFoaW_selected current" data-row-key="session:demo">星河观测计划</div>
+<div class="wnFoaW_sessionRow">夜间拍摄清单</div><div class="wnFoaW_sessionRow">月相与潮汐</div><div class="wnFoaW_sessionRow">整理观测笔记</div>
+</div></div></div>
+<span class="wtg9ga_scrollFade" aria-hidden="true"></span></div>
+<div class="wtg9ga_footArea"><div class="wtg9ga_footerActions"></div>
+<div class="wtg9ga_settingsArea"><div class="AnXs9G_triggerRow">
+<button class="_5Qcc8a_trigger" data-signed-out="false" data-collapsed="false" aria-haspopup="menu" aria-expanded="false"><span class="_5Qcc8a_avatar">✧</span><span class="_5Qcc8a_label">已登录 DeepSeek</span></button>
+</div></div></div></div></div>
+<div class="mP3x-q_centerCol"><div class="mP3x-q_mainPanel">
+<div class="an3WzG_root" data-phase="active">
+<header class="an3WzG_header" data-window-drag="true"><div class="an3WzG_headerLeading" data-conversation-header-leading></div>
+<div class="an3WzG_titleRow"><div class="an3WzG_titleCluster"><nav class="an3WzG_crumbs"><b id="caption">星河观测计划</b></nav>
+<div class="an3WzG_headerActions dim">标准模式　⌄</div></div><div class="an3WzG_headerCorner" data-conversation-header-corner></div></div>
+<div class="an3WzG_tabs"><div class="an3WzG_viewTabs" role="tablist" data-conversation-tabs><button class="an3WzG_tab an3WzG_tabActive" role="tab" aria-selected="true">对话</button><button class="an3WzG_tab" role="tab" aria-selected="false">轨迹</button></div></div>
+</header>
+<div class="an3WzG_body" data-content-phase="active" data-conversation-content data-conversation-variant="main">
+<div class="an3WzG_scrollBody" data-conversation-scroll>
+<div class="V4vHZW_column" data-chat-flow>
+<div class="_0b_jRq_bubble" data-message-bubble>帮我整理今晚的星空观测计划，给出记录时间的方法。</div>
+<div class="dim">✧　已完成思考</div>
+<div data-tool><span style="color:var(--dsw-alias-state-success-primary)">✓</span>　整理观测清单　 <span class="dim">3 项</span></div>
+<div><b>今晚的观测安排</b><br>先在湖边选一处视野开阔的位置。等眼睛适应暗光后，记录第一颗亮星出现的时间。<br>每隔十分钟观察一次，留意云量和湖面的倒影。</div>
+<div class="sample AhNOcG_block"><div class="AhNOcG_bannerWrap"><div class="dim AhNOcG_banner" data-code-block-banner>JavaScript<span>复制代码</span></div></div>
+<div class="AhNOcG_content" data-code-block-content><pre class="AhNOcG_shiki"><span style="color:var(--shiki-token-comment)">// 记录观测时间</span>
+<span style="color:var(--shiki-token-keyword)">const</span> log = <span style="color:var(--shiki-token-function)">time</span> => ({
+  sky: <span style="color:var(--shiki-token-string)">'晴朗'</span>, time
+})</pre></div></div>
+<div>返程前，把时间、方位和云量写在同一行，方便明天对照照片。</div>
+<div class="dim">　复制　　　重新生成</div>
+</div>
+<div class="an3WzG_composerSeat" data-composer-seat>
+<h1>有什么可以帮你？</h1>
+<div class="GRgSLq_card" data-composer-card><input data-composer-input placeholder="输入消息，或使用 / 选择技能">
+<div class="toolbar">＋　 <span class="dim">工作区　⌄</span><span class="dim end">DeepSeek　⌄</span><button class="send">↑</button></div></div>
+</div></div></div></div></div></div>
+<div class="mP3x-q_rightbarCol" data-rightbar-col><div class="acoR2W_panel" data-sidebar-right-panel="push">
+<div data-dockkit-host="dock" style="height:100%"><section class="qBtc6G_tabHost qBtc6G_pane" data-dockkit-content="demo" data-dockkit-pane>工作区文件</section></div>
+</div></div>
+<div class="mP3x-q_bottomRow status" data-shell-bottom><span>本地工作区</span><span class="end">离线渲染测试</span></div>
+<div class="mP3x-q_overlayLayer" data-shell-overlay id="root"></div>
+</div></div>
+<div id="panel" role="dialog" data-shortcut-modal="settings"></div>
+</body></html>

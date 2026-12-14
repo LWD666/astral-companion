@@ -1,0 +1,5 @@
+/proof/
+/.fixture-*/
+/backups/
+/private/
+*.dpapi*

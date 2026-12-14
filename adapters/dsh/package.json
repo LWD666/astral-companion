@@ -1,0 +1,89 @@
+{
+  "name": "dsh-firefly-companion",
+  "version": "2.3.0",
+  "description": "星轨伴行 · 流萤 DSH 版 | WebGL 2 动态皮肤与会话联动",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "LICENSE",
+    "ASSETS.md",
+    "tools/*.ps1",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "theme"
+  ],
+  "engines": {
+    "node": ">=18",
+    "dsh": "^0.3.0-rc.1"
+  },
+  "scripts": {
+    "test:host": "node --test tests/host.test.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/plugin.test.mjs tests/renderer.test.mjs tests/layout.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-ui-session"
+      ],
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.1.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "@deepseek-ai/dsh-client-ui-layout": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings-general": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-theme": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session": "^0.3.0-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-layout": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-settings-general": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-settings": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-theme": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-session": {
+      "optional": true
+    }
+  }
+}

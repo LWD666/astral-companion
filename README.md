@@ -1,10 +1,45 @@
 # 星轨伴行 · 流萤
 
-让流萤坐在 Codex 窗口的右下角。写代码时可以看见轻摆的发丝、展开的蝶翼和沙漏，想留出更多阅读空间，切到「专注」就好。
+写代码时，流萤坐在窗边，发丝轻摆，蝶翼舒展。想留出更多阅读空间，Codex 可以切到「专注」，DSH 可以只保留立绘。
 
-**默认皮肤就是流萤·末光。** 角色、动作、昼夜背景和特效均已打包，无需另找素材或配置 API Key。目前支持 Windows x64 版 Codex。非官方同人作品，免费提供个人非商业体验。
+**[v2.3.0 发布页](https://github.com/LWD666/astral-companion/releases/tag/v2.3.0)** · [资源使用说明](ASSETS.md) · 非官方同人作品，仅限个人免费、非商业体验。两端都内置角色、动作和背景，无需为皮肤配置 API Key。
 
-[下载 Windows 绿色包](https://github.com/LWD666/astral-companion/releases/tag/v2.2.0-rc.1) · [安装与启动](#选一种打开方式) · [资源使用说明](ASSETS.md)
+| 使用环境 | 下载 | 打开方式 |
+| --- | --- | --- |
+| DeepSeek Harness Desktop | [DSH 原生插件 v2.3.0](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip) | 解压后在 DSH 中添加本地插件 |
+| Windows x64 版 Codex | [Windows 绿色包 v2.2.0-rc.1](https://github.com/LWD666/astral-companion/releases/download/v2.2.0-rc.1/AstralCompanion-Firefly-v2.2.0-rc.1-win-x64.zip) | 解压后双击 `AstralCompanion.exe`，沿用第一期版本 |
+| 先离线看看 | [仓库源码](https://github.com/LWD666/astral-companion/archive/refs/heads/main.zip) | 解压后双击 `web/preview.html` |
+
+## 从 2.0 到 2.3 的四项升级
+
+- **星夜与黎明**　DSH 两套主题各覆盖 263 个 `--dsw-*` 颜色变量。星空延伸至顶栏、侧栏、账号区和会话页签，菜单与审批浮层保留磨砂底。
+- **角色融入背景**　WebGL 2 着色器让翼尖在正文边缘逐渐淡出，沙漏下方的湖面与背景平滑衔接。窄窗或弹窗出现时，角色会缩小、移位或暂时隐藏。
+- **跟随当前会话**　DSH 思考时流砂加快，回复时蝶翼展开，等待确认时出现光环。只有实时观察到同一轮开始和正常结束，才会闪光一次。
+- **记住你的偏好**　DSH 在本机保存 11 项设置，包括人物大小、边距、背景浓度和 30 / 60 FPS。窗口失焦后目标降到 12 FPS，隐藏时暂停。
+
+## DSH 三步安装
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/dsh-night.png" alt="星夜主题下的观测计划示例" width="100%"></td>
+    <td width="50%"><img src="docs/dsh-dawn.png" alt="黎明主题下的观测计划示例" width="100%"></td>
+  </tr>
+  <tr><td align="center">流萤 · 星夜</td><td align="center">流萤 · 黎明</td></tr>
+</table>
+
+两张预览均使用虚构会话和 DSH 样式在本地离线渲染。
+
+1. [下载 DSH 插件 ZIP](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip)，全部解压到准备长期保留的位置。打开 `dsh-firefly-companion` 文件夹，确认里面有 `package.json`、`cordis.patch.yml` 和 `lib`。
+2. 在 DeepSeek Harness Desktop 打开「设置 → 插件 → 添加插件」，选本地目录或粘贴上一步的文件夹完整路径。核对名称 `dsh-firefly-companion` 和版本 `2.3.0`，安装并启用。
+3. 完全退出 DSH（包括托盘）再启动，进入「设置 → 星轨伴行」。切换星夜或黎明，展开「诊断自检」确认 WebGL 2 显示 `ready`。
+
+安装后请保留插件目录。已用本地链接安装的用户请先停用旧版，避免重复加载。需要 DSH Desktop 的本地插件功能、WebGL 2 和至少 4096 像素的纹理上限。已用 DSH 0.3.0-rc.1 的宿主模块做离线测试，其他版本的界面与接口可能不同。
+
+[插件设置、备份与回滚](adapters/dsh/README.md) · [插件源码](adapters/dsh/src)
+
+## Windows Codex 桌面端
+
+默认皮肤为「流萤·末光」。第一期的托盘、独立欣赏窗、专注模式和本地预览均可继续使用。
 
 ![流萤与星砂，绿色版在 Windows 独立欣赏窗中的实际画面](docs/流萤-绿色包实测.png)
 
@@ -19,17 +54,17 @@
   </tr>
 </table>
 
-## 选一种打开方式
+### 选一种打开方式
 
 | 你想做什么 | 怎么开始 |
 | --- | --- |
-| 直接在 Codex 旁使用 | 到 [Releases](https://github.com/LWD666/astral-companion/releases) 的 Assets 区选择文件名以 **win-x64.zip** 结尾的绿色包。全部解压，双击 **AstralCompanion.exe** |
+| 直接在 Codex 旁使用 | [下载 Windows x64 绿色包](https://github.com/LWD666/astral-companion/releases/download/v2.2.0-rc.1/AstralCompanion-Firefly-v2.2.0-rc.1-win-x64.zip)。全部解压，双击 **AstralCompanion.exe** |
 | 先看看流萤 | 下载或克隆仓库后，双击 [web/preview.html](web/preview.html)，在本地浏览器欣赏。无需编译，可离线使用 |
 | 从源码启动桌面版 | 在 Windows 上安装 Python 3.10 或更新版本。在仓库根目录打开终端，运行 `python -B run.py` |
 
 GitHub 自动提供的 **Source code (zip)** 和 **Code → Download ZIP** 是源码，内含完整流萤预览。想双击 EXE 请选绿色包。不要把 EXE 单独拖出来，保留同目录的 DLL 与 `web` 文件夹。
 
-## 第一次使用
+### 第一次使用
 
 1. 打开 Windows 版 Codex，进入聊天页，尽量展宽窗口。
 2. 双击 `AstralCompanion.exe`，看右下角的青色晶叶托盘图标。若图标被折叠，点任务栏的上箭头。
@@ -39,11 +74,11 @@ GitHub 自动提供的 **Source code (zip)** 和 **Code → Download ZIP** 是�
 
 要停止运行，在托盘菜单选择「退出陪伴」，再关闭另行打开的欣赏窗。没有安装服务，也不会写入开机启动项。退出后可以移除解压目录。偏好与 WebView2 缓存保存在 `%LOCALAPPDATA%\AstralCompanion\Firefly`。
 
-## 没看到流萤时
+### 没看到流萤时
 
 - 先用托盘菜单「打开独立欣赏窗」。若画面正常，检查「显示陪伴层」是否开启，关闭遮挡输入框的弹窗，再展宽 Codex。界面出现多选回答面板时，陪伴层可能暂时隐藏，提交回答后通常恢复。
 - 窗口最小化、系统高对比度模式或无法可靠识别输入区时会暂停显示。系统启用减少动态效果后可能只显示静态画面。
-- 需要 Windows x64、.NET Framework 4.8、支持 WebGL 2 和至少 4096 像素纹理的显卡环境，以及 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。绿色包带有 WebView2 接口组件，系统仍需安装运行时。
+- 需要 Windows x64、.NET Framework 4.8、支持 WebGL 2 和至少 4096 像素纹理的显卡环境，以及 Microsoft Edge WebView2 Runtime（可在微软官网下载）。绿色包带有 WebView2 接口组件，系统仍需安装运行时。
 - 遇到下载或安全提示，请先核对来源及发布页提供的 SHA-256。请勿关闭系统防护。
 
 ## 开发者与本地 AI 助手
@@ -63,7 +98,7 @@ python -B run.py
 
 播放器通过独立透明窗口工作，不修改 Codex 文件。窗口适配只检查进程、位置、可见性和控件边界，不读取对话正文、输入内容或账号凭据。播放器使用本地资源，不需要调用模型。Codex 客户端更新可能影响窗口识别。
 
-**适配计划**　后续优先研究 DeepSeek Harness（DSH）和新角色。暂不提供 DSH、macOS、Antigravity 或 ChatGPT 网页插件。仓库中的本地预览页不会向聊天网站注入内容。
+DSH 的构建和测试命令见 [适配器指南](adapters/dsh/README.md)。目前不提供 macOS、Antigravity 或 ChatGPT 网页插件。仓库中的本地预览页不会向聊天网站注入内容。
 
 ## 许可与署名
 
@@ -71,4 +106,4 @@ python -B run.py
 - **流萤同人资源**　不适用 MIT。流萤角色版权归米哈游所有。仅限非商业个人免费体验，严禁商用与倒卖。具体范围见 [资源说明](ASSETS.md)。请勿将含角色资源的整包用于商业用途。
 - **第三方组件**　遵循各自许可。Windows 绿色包中保留 Microsoft 的 LICENSE.txt 与 NOTICE.txt。
 
-本项目为《崩坏：星穹铁道》非官方同人作品，与米哈游、OpenAI 或微软没有隶属或代言关系。
+本项目为《崩坏：星穹铁道》非官方同人作品，与米哈游、OpenAI、DeepSeek 或微软没有隶属或代言关系。

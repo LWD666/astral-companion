@@ -1,0 +1,141 @@
+import {fixture,load,read} from './fixture.mjs';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {assets} from '../tools/skin.mjs';
+const {rig,glass,Motion}=vm.runInNewContext([...assets,read('src/renderer/motion.js')].join('\n')+
+  '\n;({rig:FireflyRig,glass:FireflyGlass,Motion:FireflyMotion})');
+test('all five shared assets match their pins and embedded bytes',()=>{
+  const bundle=read('lib/client.js');
+  const raw=name=>readFileSync(new URL('../../../web/'+name,import.meta.url));
+  const skin=raw('skin.js');
+  assert.equal(createHash('sha256').update(skin).digest('hex'),'5984bda38b3526ddca9ca0fb2fbed7059a654afd26fef5352eacde4fbb1335f8');
+  for(const name of ['Rig','Atlas','Sky','Glass']){
+    const line=skin.toString().split('\n').find(s=>s.startsWith('globalThis.Astral'+name+'='));
+    assert(bundle.includes(line.replace('globalThis.Astral','const Firefly')));
+  }
+  assert(bundle.includes(raw('mark.png').toString('base64')));
+  assert.deepEqual([...glass.views.safe],[309,-45,790,1584]);
+  assert.equal((bundle.match(/data:image\/(webp|png);base64,/g)||[]).length,6);
+});
+test('54 rig meshes and registered hourglass and wings are inside their textures',()=>{
+  assert.equal(rig.parts.length,54);
+  const inside=([x,y,w,h],[a,b])=>assert(x>=0&&y>=0&&x+w<=a&&y+h<=b&&w>0&&h>0);
+  for(const p of rig.parts){
+    assert.equal(p.flex.length,(p.mesh[0]+1)*(p.mesh[1]+1));
+    inside([...p.uv,...p.rect.slice(2)],rig.atlas);
+  }
+  assert.equal(glass.parts.length,6);
+  for(const p of glass.parts)inside(p.atlas,glass.resolution);
+  assert.equal(glass.wings.layers.map(p=>p.name).join(','),'indigo,sapphire,opal,aurora,silk,bank,flowers');
+  for(const p of glass.wings.layers)inside(p.atlas,glass.wings.resolution);
+});
+test('120 Hz invariance, blink and independent moving parts',()=>{
+  const run=fps=>{
+    const m=new Motion(rig,123);let steps=0, blink=false;
+    const spring=m.springs.bind(m);m.springs=t=>{steps++;spring(t);};
+    for(let i=0;i<fps*6;i++){m.tick(1/fps,{amount:100,lights:true});blink||=m.blink>.6;}
+    assert.equal(steps,720);assert(blink);
+    assert(m.waves.every(Number.isFinite));
+    for(const id of ['bang_right','skirt_front','locks_near']){
+      const i=rig.parts.findIndex(p=>p.id===id);
+      assert(Math.abs(m.waves[i*4])>0,id);
+    }
+    return m;
+  };
+  assert.deepEqual(run(30).waves,run(60).waves);
+});
+test('phase-specific rates, smooth spread, waiting halo and exclusive success pulse',()=>{
+  const m=new Motion(rig,123);
+  function run(phase,n=30){for(let i=0;i<n;i++)m.tick(1/60,{amount:100,phase,lights:true});}
+  run('thinking');assert(m.sand>.75&&m.air>.52);
+  run('responding',1);assert(m.response[5]<.3);
+  run('responding');assert(m.response[5]>.8);
+  run('waiting');assert(m.halo>.08);
+  for(const phase of ['tool','error','aborted','idle']){run(phase);assert.equal(m.flash,0);}
+  run('completed',24);assert(m.flash>.9);
+  run('idle');assert.equal(m.flash,0);
+});
+function graphics(fail=false){
+  const live=new Set(), counts={frames:0,draws:0,releases:0};
+  const gl={counts,live,MAX_TEXTURE_SIZE:17,NO_ERROR:0,getParameter:()=>8192,getError:()=>0,
+    getShaderParameter:()=>!fail,getProgramParameter:()=>true,getUniformLocation:()=>1,
+    drawArrays(){counts.draws++},drawElements(){counts.draws++},clear(){counts.frames++},
+    getExtension:()=>({loseContext(){counts.releases++}})};
+  for(const kind of ['Buffer','Texture','VertexArray','Program','Shader']){
+    gl['create'+kind]=()=>{const o={kind};live.add(o);return o;};
+    gl['delete'+kind]=o=>{assert.equal(o.kind,kind);assert(live.delete(o));};
+  }
+  return new Proxy(gl,{get:(g,k)=>g[k]??(k===k.toUpperCase()?1:()=>{})});
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+async function mounted(gl,options={},extra={}){
+  const f=fixture(),env=load(gl,extra);
+  env.client.apply(f.ctx);const model=f.model();model.configure(options);
+  const view=env.render(f,'shell.overlay');
+  assert.equal(view.props.style.pointerEvents,'none');assert.equal(env.canvas().style.pointerEvents,'none');
+  const dispose=async()=>{
+    f.dispose();env.unmount();await settle();
+    for(const set of [env.frames,env.winEvents,env.docEvents,env.canvasEvents,env.mediaEvents,env.observers,
+      f.current.listeners,f.list.listeners,f.slots,f.status.listeners])assert.equal(set.size,0);
+    assert.equal(env.bitmaps()+env.requests(),0);
+    assert(!env.mounted());
+    if(gl){assert.equal(gl.live.size,0);assert.equal(gl.counts.releases,1);}
+  };
+  for(let i=0;i<20&&model.read().webgl2==='loading';i++)await settle();
+  return {env,model,dispose};
+}
+test('30 and 60 FPS scheduling on 60/75/144 Hz, background throttle, hidden pause',async()=>{
+  const gl=graphics(),{env,model,dispose}=await mounted(gl);
+  assert.equal(model.read().webgl2,'ready');assert.equal(env.bitmaps(),0);
+  let offset=0;
+  for(const hz of [60,75,144])for(const fps of [30,60]){
+    model.configure({fps});
+    const before=gl.counts.frames;
+    for(let i=0;i<hz*2;i++)env.tick(offset+i*1000/hz);
+    offset+=2000;
+    assert.equal(gl.counts.frames-before,2*fps);
+    assert(Math.abs(model.read().measured-fps)<=1);
+  }
+  env.document.hasFocus=()=>false;
+  env.dispatch(env.winEvents,'blur');const n=gl.counts.frames;
+  for(let i=0;i<60;i++)env.tick(offset+i*1000/60);
+  assert.equal(gl.counts.frames-n,12);
+  env.document.hidden=true;env.dispatch(env.docEvents,'visibilitychange');
+  assert.equal(env.frames.size,0);assert.equal(model.read().webgl2,'paused');
+  env.document.hidden=false;env.dispatch(env.docEvents,'visibilitychange');env.tick(offset+2100);
+  assert.equal(env.frames.size,1);
+  model.configure({amount:0});assert.equal(env.frames.size,0);
+  assert.equal(model.read().webgl2,'still');await dispose();
+});
+test('context loss and restoration reclaim all graphics objects and subscriptions',async()=>{
+  const gl=graphics(),{env,model,dispose}=await mounted(gl);
+  assert.equal(gl.live.size,13);
+  let prevented=false;
+  env.dispatch(env.canvasEvents,'webglcontextlost',{preventDefault(){prevented=true;}});
+  assert(prevented);assert.equal(gl.live.size+env.frames.size,0);
+  assert.equal(model.report().webgl2,'lost');
+  env.dispatch(env.canvasEvents,'webglcontextrestored');
+  for(let i=0;i<20&&!model.report().restores;i++)await settle();
+  assert.equal(model.report().restores,1);assert.equal(model.report().losses,1);
+  // Per frame: bank + five vanes + three rig batches + six hourglass
+  // plates + grains + stars. The independent flower draw must stay absent.
+  assert.equal(gl.counts.frames,2);
+  assert.equal(gl.counts.draws,2*(1+5+3+6+1+1));await dispose();
+});
+test('unavailable WebGL, small texture, failed shaders and decode errors release partially mounted scene',async()=>{
+  for(const gl of [null,Object.assign(graphics(),{getParameter:()=>1024}),graphics(true),graphics()]){
+    const extra=gl&&!gl.live.size&&gl.getParameter()===8192&&gl.getShaderParameter()?{createImageBitmap:async()=>{throw Error()}}:{};
+    const {model,dispose}=await mounted(gl,{},extra);
+    assert.equal(model.read().webgl2,gl?'failed':'unavailable');await dispose();
+  }
+});
+test('dispose during pending decode closes late bitmaps and ignores callbacks',async()=>{
+  const pending=[];let closed=0;
+  const {dispose,model}=await mounted(graphics(),{},{createImageBitmap:()=>new Promise(r=>pending.push(r))});
+  assert.equal(pending.length,2);await dispose();
+  for(const resolve of pending)resolve({close(){closed++}});
+  await settle();assert.equal(closed,2);assert.equal(model.read().webgl2,'off');
+});
