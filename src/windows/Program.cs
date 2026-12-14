@@ -111,6 +111,7 @@ internal sealed class Surface:Form {
  Rectangle destination;
  NotifyIcon tray;
  readonly System.Windows.Forms.Timer tick=new System.Windows.Forms.Timer();
+ readonly System.Windows.Forms.Timer cardTick=new System.Windows.Forms.Timer();
  readonly System.Windows.Forms.Timer deadline=new System.Windows.Forms.Timer();
 
  string state="";
@@ -142,6 +143,10 @@ internal sealed class Surface:Form {
     }
     ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(-20000,-20000,544,960);
     Opacity=0.01;plane=new DirectPane();tick.Interval=100;tick.Tick+=delegate{Track();};
+    cardTick.Interval=32;cardTick.Tick+=async delegate{
+      if(closing||target==IntPtr.Zero||Native.GetForegroundWindow()!=target)return;
+      if(await geometry.PollCard(target))Track();
+    };
     tray=new NotifyIcon{Icon=Icon,Text="星轨伴行 · 等待 Codex",Visible=!Program.Test};
     tray.DoubleClick+=delegate{prefs.visible=!prefs.visible;Changed();};
     RebuildMenu();
@@ -196,6 +201,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
              BeginInvoke(new Action(delegate{trackPending=false;Track();}));
            };
            foregroundHook=Native.SetWinEventHook(3,3,IntPtr.Zero,onForeground,0,0,2);
+           geometry.Completed=Track;
            readyFlag.Set();Track();tick.Start();
            if(prefs.visible&&!active&&!SystemInformation.HighContrast&&!File.Exists(Program.Config)){
              await Task.Delay(1600);
@@ -258,6 +264,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
    bool usable=candidate&&!desktopPaused&&prefs.visible&&!SystemInformation.HighContrast;
    if(!usable)geometry.Pause();
    var measured=usable&&!Program.Test?geometry.Read(h,destination,focused):null;
+   cardTick.Enabled=usable&&focused&&!Program.Test&&geometry.WatchingCard;
    var p=prefs.Copy();p.visible=false;
    var bounds=Rectangle.Empty;var box=Rectangle.Empty;
    Native.Rect frame;
@@ -398,7 +405,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
    Close();
  }
  protected override void OnFormClosing(FormClosingEventArgs e){
-    closing=true;deadline.Stop();tick.Stop();
+    closing=true;deadline.Stop();tick.Stop();cardTick.Dispose();geometry.Pause();geometry.Completed=null;
     if(foregroundHook!=IntPtr.Zero){Native.UnhookWinEvent(foregroundHook);foregroundHook=IntPtr.Zero;}
     onForeground=null;
     if(tray!=null){tray.Visible=false;tray.Dispose();}
@@ -591,6 +598,55 @@ async Task BenchOverlay(){
     Require(await core.ExecuteScriptAsync("document.querySelector('main').style.clipPath==='none'&&document.getElementById('reading-frame').hidden")=="true",
             "reading frame removed after close");
  }
+ async Task TestCardLatency(Preferences cfg,Rectangle scene,Rectangle actor){
+    // Keep one host HWND and vary only the reported card height. Include
+    // the real WinForms timer, asynchronous read and a WebView frame.
+    var host=target;
+    var guard=new Guard();
+    int height=489;
+    var top=new Point(scene.Left+2171,scene.Top+107);
+    var sample=new Clearance{owner=host,window=scene,panel=new Rectangle(top,new Size(377,height))};
+    sample.cardReader=()=>new Rectangle(top,new Size(377,Volatile.Read(ref height)));
+    guard.Snapshot(host,scene,true);guard.Accept(sample);
+    cfg.geometry=PlaceScene(scene,actor,sample,1.25,false);
+    ApplyFrame(cfg,scene,actor,true);await Task.Delay(90);
+    var times=new List<int>();
+    using(var timer=new System.Windows.Forms.Timer{Interval=cardTick.Interval}){
+      timer.Tick+=async delegate{
+        if(await guard.PollCard(host)){
+           cfg.geometry=PlaceScene(scene,actor,guard.Snapshot(host,scene,true),1.25,false);
+           ApplyFrame(cfg,scene,actor,true);
+        }
+      };
+      timer.Start();
+      try{
+        for(int i=0;i<10;i++){
+          int want=i%2==0?803:489;
+          await Task.Delay(7+i*3);
+          await core.ExecuteScriptAsync(@"window.cardSeen=false; requestAnimationFrame(function check(){
+            const el=document.getElementById('reading-frame');
+            if(!el.hidden&&el.getBoundingClientRect().height==="+want+@"&&
+               document.querySelector('main').style.clipPath.replace(/\s/g,'').includes('V"+(107+want-20)+@"A'))window.cardSeen=true;
+            else requestAnimationFrame(check);
+          });");
+          var watch=Stopwatch.StartNew();
+          Volatile.Write(ref height,want);
+          while(await core.ExecuteScriptAsync("window.cardSeen")!="true"){
+            if(watch.ElapsedMilliseconds>1200)throw new Exception("card update timeout");
+            await Task.Delay(5);
+          }
+          times.Add((int)watch.ElapsedMilliseconds);
+        }
+      }finally{timer.Stop();guard.Pause();}
+    }
+    Program.Log("same-window card resize to WebView frame (ms) "+Program.Json.Serialize(times));
+    Require(times.Count==10&&target==host&&plane.Visible,"same host short/long card switches");
+    // An old card read must not resurrect a frame after another window took over.
+    guard.Snapshot(host,scene,true);guard.Accept(sample);
+    var pending=guard.PollCard(host);
+    guard.Snapshot(IntPtr.Zero,scene,true);
+    Require(!await pending&&!guard.WatchingCard,"late card read ignored");
+ }
  async Task TestSwitch(Form sample,int size){
     var scene=new Rectangle(-15000,0,2560,1380);
     var test=new Preferences{size=size,depth=size==150?50:88,theme="dark"};
@@ -648,6 +704,7 @@ async Task BenchOverlay(){
       Program.Log("sampled frames / unstable frames "+counts);
       var frames=Program.Json.Deserialize<int[]>(counts);
       Require(frames[0]>10&&frames[1]==0,"stable actor, background and WebView on every sampled frame");
+      await TestCardLatency(test,scene,actor);
       await TestReadingMask(test,scene,actor);
       await CheckCanvas("Windows-Switch-"+size);
       Park();await Task.Delay(300);

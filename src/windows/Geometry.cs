@@ -21,6 +21,7 @@ internal sealed class Clearance {
  internal int guard,elapsed;
  // One transient menu envelope, never a list of text spans or a row mask.
  internal Rectangle popup,panel;
+ internal Func<Rectangle> cardReader;
  internal bool document;
  internal bool blocked;
  internal string reason="unavailable";
@@ -96,10 +97,7 @@ internal sealed class Clearance {
    var rows=Rectangle.Empty;
    int count=0;
    foreach(var row in groups){
-     var gap=frame.Right-row.Right;
-     if(gap<0||gap>22*scale||row.Width<180*scale||row.Width>400*scale||
-        row.Left<frame.Left+frame.Width*.52||row.Top<frame.Top+76*scale||
-        row.Height<18*scale||row.Height>frame.Height*.93)continue;
+     if(!CardRow(frame,row,scale))continue;
      if(!rows.IsEmpty&&(Math.Abs(row.Left-rows.Left)>3*scale||Math.Abs(row.Right-rows.Right)>3*scale))continue;
      rows=rows.IsEmpty?row:Rectangle.Union(rows,row);
      count++;
@@ -107,6 +105,65 @@ internal sealed class Clearance {
    if(count<2)return Rectangle.Empty;
    rows.Inflate(Math.Max(1,(int)Math.Round(scale)),(int)Math.Ceiling(10*scale));
    return Rectangle.Intersect(rows,frame);
+ }
+ // The raw parent of the first full-width row has the actual card bounds,
+ // even when only its children appear in the normal UIA control view.
+ static bool CardRow(Rectangle frame,Rectangle row,double scale){
+   int gap=frame.Right-row.Right;
+   return gap>=0&&gap<=22*scale&&row.Width>=180*scale&&row.Width<=400*scale&&
+     row.Left>=frame.Left+frame.Width*.52&&row.Top>=frame.Top+76*scale&&
+     row.Height>=18*scale&&row.Height<=frame.Height*.93;
+ }
+ void BindCard(AutomationElement row,double scale){
+   if(row==null||panel.IsEmpty)return;
+   try{
+     var parent=TreeWalker.RawViewWalker.GetParent(row,Query(true));
+     if(parent==null)return;
+     var original=AsBox(parent.Cached.BoundingRectangle);
+     var expected=panel;
+     if(Math.Abs(original.Left-expected.Left)>4*scale||Math.Abs(original.Right-expected.Right)>4*scale||
+        Math.Abs(original.Top-expected.Top)>4*scale||Math.Abs(original.Bottom-expected.Bottom)>4*scale)return;
+     var frame=window;
+     cardReader=delegate{
+       var rect=AsBox(parent.Current.BoundingRectangle);
+       if(rect.Height<24*scale||Math.Abs(rect.Left-original.Left)>4*scale||
+          Math.Abs(rect.Right-original.Right)>4*scale||Math.Abs(rect.Top-original.Top)>4*scale)
+         return Rectangle.Empty;
+       return Rectangle.Intersect(frame,Rectangle.FromLTRB(expected.Left,expected.Top,expected.Right,
+         rect.Bottom+expected.Bottom-original.Bottom));
+     };
+   }catch(Exception){cardReader=null;}
+ }
+ // One UIA property read in steady state. Rebind only if Chromium replaced
+ // the card. Avoid sending a complete editor measurement through this path.
+ internal Clearance RefreshCard(){
+   Rectangle box;
+   try{box=cardReader();}catch(Exception){box=Rectangle.Empty;}
+   if(!box.IsEmpty&&panel==box)return this;
+   var next=(Clearance)MemberwiseClone();
+   if(!box.IsEmpty){
+     next.panel=box;return next;
+   }
+   try{
+     if(Native.GetForegroundWindow()!=owner)return null;
+     var root=AutomationElement.FromHandle(owner);
+     var scale=Math.Max(1,Native.GetDpiForWindow(owner)/96.0);
+     var rows=new List<Rectangle>();
+     AutomationElement first=null;
+     using(Query(true).Activate()){
+       var onlyGroups=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Group);
+       foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,onlyGroups)){
+         var b=AsBox(e.Cached.BoundingRectangle);
+         if(!CardRow(window,b,scale))continue;
+         if(first==null)first=e;
+         rows.Add(b);
+       }
+     }
+     next.panel=CardBounds(window,rows,scale);
+     if(next.panel.IsEmpty)return null;
+     next.cardReader=null;next.BindCard(first,scale);
+     return next;
+   }catch(Exception){return null;}
  }
  internal void SetMargin(int far,List<Rectangle> rightControls,double scale){
    panel=Rectangle.Empty;
@@ -137,6 +194,7 @@ internal sealed class Clearance {
      var cache=Query(true);
      int far=frame.Left;
      var groups=new List<Rectangle>();
+     AutomationElement cardRow=null;
      var buttons=new List<Rectangle>();
      var rightControls=new List<Rectangle>();
      var containers=new List<Rectangle>();
@@ -169,7 +227,10 @@ internal sealed class Clearance {
            anchors.Add(b.Right);
          if((type==ControlType.Group||type==ControlType.Pane||type==ControlType.List)&&SideBox(frame,b,scale,true))
            rightControls.Add(b);
-         if(type==ControlType.Group)groups.Add(b);
+         if(type==ControlType.Group){
+           groups.Add(b);
+           if(cardRow==null&&CardRow(frame,b,scale))cardRow=e;
+         }
          if(type==ControlType.Button)buttons.Add(b);
          if(type==ControlType.Edit)edits.Add(new KeyValuePair<Rectangle,AutomationElement>(b,e));
          if(type==ControlType.Text||type==ControlType.Image||type==ControlType.Hyperlink||
@@ -197,7 +258,7 @@ internal sealed class Clearance {
      var split=SplitArea(frame,containers,anchors,info.editor,scale);
      var card=CardBounds(frame,groups,scale);
      if(!split.IsEmpty){info.panel=split;info.document=true;}
-     else if(!card.IsEmpty)info.panel=card;
+     else if(!card.IsEmpty){info.panel=card;info.BindCard(cardRow,scale);}
      if(info.boundEditor==null)info.reason="no editor";
    }catch(Exception){info.guard=info.window.Left;info.reason="geometry unavailable";}
    finally{info.elapsed=(int)sw.ElapsedMilliseconds;}
@@ -252,6 +313,7 @@ internal sealed class Guard {
   struct Card {internal IntPtr owner;internal Rectangle window,panel;internal int tick;internal bool document;}
   readonly List<Card> cards=new List<Card>(3);
   internal Clearance PendingCard(){
+    if(uncertain.IsRunning)return null;
     foreach(var entry in cards){
       if(entry.owner==observed&&entry.window==bounds&&unchecked((uint)(Environment.TickCount-entry.tick))<8000)
         return new Clearance{owner=observed,window=bounds,panel=entry.panel,document=entry.document};
@@ -264,6 +326,42 @@ internal sealed class Guard {
   Rectangle bounds;
   readonly Stopwatch timer=Stopwatch.StartNew(),valid=Stopwatch.StartNew(),uncertain=new Stopwatch();
   bool fullCheck,passive,retry,warm,refreshNow;
+  bool cardBusy;
+  internal Action Completed;
+  internal bool WatchingCard{get{return !passive&&last!=null&&last.cardReader!=null&&!last.document;}}
+  void NotifyWhenReady(){
+    var notify=Completed;
+    if(notify!=null)work.ContinueWith(t=>notify(),TaskScheduler.FromCurrentSynchronizationContext());
+  }
+  void RememberCard(Clearance got){
+    cards.RemoveAll(c=>c.owner==observed);
+    if(!got.panel.IsEmpty){
+      if(cards.Count==3)cards.RemoveAt(0);
+      cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,document=got.document,tick=Environment.TickCount});
+    }
+  }
+  // Called on the WinForms thread. One outstanding property read at most,
+  // even if an accessibility provider hangs. Discard stale completions.
+  internal async Task<bool> PollCard(IntPtr h){
+    if(cardBusy||!WatchingCard||h!=observed)return false;
+    var saved=last;int epoch=generation;
+    cardBusy=true;
+    Clearance next;
+    try{next=await Task.Run(()=>saved.RefreshCard());}
+    finally{cardBusy=false;}
+    if(epoch!=generation||saved!=last||next==saved)return false;
+    // A full measurement started before this height change may still be
+    // returning the previous page. Never let it roll back a newer frame.
+    generation++;
+    if(next==null){
+      cards.RemoveAll(c=>c.owner==observed);
+      saved.cardReader=null;refreshNow=true;
+    }else{
+      last=next;RememberCard(next);
+      if(next.cardReader==null)refreshNow=true;
+    }
+    return true;
+  }
   internal string Status {get{return last==null?"measuring":last.reason;}}
   public void Pause(){
     if(observed!=IntPtr.Zero){generation++;observed=IntPtr.Zero;last=null;}
@@ -273,11 +371,7 @@ internal sealed class Guard {
   // replaces it immediately. Neither a miss nor a dialog hides the HWND.
   internal void Accept(Clearance got){
     if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked||!got.panel.IsEmpty)){
-      cards.RemoveAll(c=>c.owner==observed);
-      if(!got.panel.IsEmpty){
-        if(cards.Count==3)cards.RemoveAt(0);
-        cards.Add(new Card{owner=observed,window=bounds,panel=got.panel,document=got.document,tick=Environment.TickCount});
-      }
+      RememberCard(got);
       last=got;timer.Restart();if(fullCheck)valid.Restart();
       retry=false;uncertain.Reset();
     }else{
@@ -319,10 +413,12 @@ internal sealed class Guard {
       if(!warm&&last==null&&work==null){
         warm=fullCheck=true;activeGeneration=generation;
         work=Task.Run(()=>Clearance.Measure(h));
+        NotifyWhenReady();
       }
       return Snapshot(h,r.Area,false)??PendingCard();
     }
-    var interval=retry?(last==null?580:120):last==null?0:!last.panel.IsEmpty?Math.Max(600,last.elapsed*5):last.Ok?710:1400;
+    var interval=retry?(last==null?580:120):last==null?0:WatchingCard?Math.Max(940,last.elapsed*6):
+                 !last.panel.IsEmpty?Math.Max(600,last.elapsed*5):last.Ok?710:1400;
     if(work==null&&(refreshNow||timer.ElapsedMilliseconds>=interval)){
       activeGeneration=generation;
       var saved=last;
@@ -332,6 +428,7 @@ internal sealed class Guard {
       refreshNow=false;
       bool refresh=fullCheck;
       work=Task.Run(()=>Native.GetForegroundWindow()!=h?null:refresh?Clearance.Measure(h):(saved.Recheck(destination)?saved:null));
+      NotifyWhenReady();
     }
     return Snapshot(h,r.Area,true)??PendingCard();
   }
