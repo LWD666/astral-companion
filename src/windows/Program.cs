@@ -617,9 +617,12 @@ async Task BenchOverlay(){
     cfg.geometry=PlaceScene(scene,actor,sample,1.25,false);
     ApplyFrame(cfg,scene,actor,true);await Task.Delay(90);
     var times=new List<int>();
+    Task<bool> poll=null;
     using(var timer=new System.Windows.Forms.Timer{Interval=cardTick.Interval}){
       timer.Tick+=async delegate{
-        if(await guard.PollCard(host)){
+        if(poll!=null&&!poll.IsCompleted)return;
+        poll=guard.PollCard(host);
+        if(await poll){
            cfg.geometry=PlaceScene(scene,actor,guard.Snapshot(host,scene,true),1.25,false);
            ApplyFrame(cfg,scene,actor,true);
         }
@@ -645,6 +648,7 @@ async Task BenchOverlay(){
         }
       }finally{timer.Stop();guard.Pause();}
     }
+    if(poll!=null)await poll;
     Program.Log("same-window card resize to WebView frame (ms) "+Program.Json.Serialize(times));
     Require(times.Count==10&&target==host&&plane.Visible,"same host short/long card switches");
     // An old card read must not resurrect a frame after another window took over.
@@ -674,9 +678,12 @@ async Task BenchOverlay(){
     cfg.geometry=PlaceScene(scene,actor,doc,1.25,false);
     ApplyFrame(cfg,scene,actor,true);await Task.Delay(95);
     var shrink=new List<int>();var expand=new List<int>();
+    Task<bool> poll=null;
     using(var timer=new System.Windows.Forms.Timer{Interval=guard.PanelInterval}){
       timer.Tick+=async delegate{
-        if(await guard.PollCard(host,locate)){
+        if(poll!=null&&!poll.IsCompleted)return;
+        poll=guard.PollCard(host,locate);
+        if(await poll){
           timer.Interval=guard.PanelInterval;
           cfg.geometry=PlaceScene(scene,actor,guard.Snapshot(host,scene,true),1.25,false);
           ApplyFrame(cfg,scene,actor,true);
@@ -716,6 +723,9 @@ async Task BenchOverlay(){
           }
         }
       }finally{timer.Stop();}
+      // Stopping the timer doesn't finish an asynchronous property read.
+      // Let it return before the explicit detach probe takes the same slot.
+      if(poll!=null)await poll;
     }
     Program.Log("split to card WebView frame (ms) "+Program.Json.Serialize(shrink));
     Program.Log("card to split WebView frame (ms) "+Program.Json.Serialize(expand));
