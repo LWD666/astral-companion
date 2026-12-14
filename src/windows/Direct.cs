@@ -101,23 +101,33 @@ internal sealed class DirectPane:Form {
     return false;
  }
  internal bool Position(Rectangle bounds,IntPtr anchor){
-   if(Bounds!=bounds)Bounds=bounds;
    var size=new Rectangle(Point.Empty,bounds.Size);
    if(link.View.Bounds!=size)link.View.Bounds=size;
-   if(!link.View.IsVisible)link.View.IsVisible=true;
    if(!Visible){
      // Show via WinForms while still offscreen. Avoid flashing above the
      // foreground application when the anchor is inactive.
-     Location=new Point(-25000,-25000);Show();
+     Bounds=new Rectangle(Offscreen(bounds.Size),bounds.Size);Show();
    }
    if(!Stack(anchor))return false;
    if(Bounds!=bounds)Bounds=bounds;
+   if(!link.View.IsVisible)link.View.IsVisible=true;
    link.Commit();
    return Stack(anchor);
  }
+ static Point Offscreen(Size size){
+   var desktop=SystemInformation.VirtualScreen;
+   return new Point(desktop.Left-size.Width-64,desktop.Top-size.Height-64);
+ }
  internal void Suspend(){
-   if(Visible)Hide();
    if(link.View!=null&&link.View.IsVisible)link.View.IsVisible=false;
+   if(Visible)Hide();
+   // The composition controller has its own top-level input window.
+   // Move it too, including on desktops with negative monitor origins.
+   var away=Offscreen(Size);
+   if(Location!=away){
+     Location=away;
+     if(link.View!=null)link.View.NotifyParentWindowPositionChanged();
+   }
  }
  protected override void Dispose(bool disposing){if(disposing)link.Dispose();base.Dispose(disposing);}
 }

@@ -16,6 +16,20 @@ internal static class Native {
  [StructLayout(LayoutKind.Sequential)]
  internal struct Rect { public int Left,Top,Right,Bottom; public Rectangle Area{get{return Rectangle.FromLTRB(Left,Top,Right,Bottom);}} }
  [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+ [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder result,int length);
+ internal static bool DesktopActive(IntPtr front){
+    if(front==IntPtr.Zero)return false;
+    if(front==GetShellWindow()||front==GetDesktopWindow())return true;
+    var name=new System.Text.StringBuilder(64);
+    if(GetClassName(front,name,name.Capacity)==0)return false;
+    return name.ToString()=="Progman"||name.ToString()=="WorkerW";
+ }
+ internal delegate void WinEvent(IntPtr hook,uint id,IntPtr hwnd,int obj,int child,uint thread,uint time);
+ [DllImport("user32.dll")] internal static extern IntPtr SetWinEventHook(uint first,uint last,
+    IntPtr module,WinEvent callback,uint process,uint thread,uint flags);
+ [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(IntPtr hook);
  [DllImport("user32.dll")] internal static extern uint GetDpiForWindow(IntPtr h);
  [DllImport("user32.dll")] internal static extern uint GetDpiForSystem();
  [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr h);
@@ -84,34 +98,24 @@ internal static class Native {
     if(DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0)return false;
     return Matches(pid);
  }
- // Sizes are in physical pixels. Only the isolated self-test uses mock geometry.
- internal static Rectangle Fit(IntPtr h,Preferences config,out bool focus,Clearance measured=null,bool simulate=false) {
+ // Only the host bounds, display scale and explicit settings determine the
+ // canvas. The accessibility tree can change on every page or keystroke.
+ internal static Rectangle Fit(Rectangle visible,double scale,int spaceRight,Preferences config,out bool focus) {
     focus=config.mode=="focus";
-    Rect r;
-    if(!IsWindow(h)||!IsWindowVisible(h)||IsIconic(h)||!GetWindowRect(h,out r))return Rectangle.Empty;
-    var area=Screen.FromHandle(h).WorkingArea;
-    var visible=Rectangle.Intersect(area,r.Area);
-    double scale=Math.Max(1,GetDpiForWindow(h)/96.0);
-    int min=(int)(95*scale),atRight=area.Right-visible.Right-(int)(18*scale);
+    int min=(int)(95*scale),atRight=spaceRight-(int)(18*scale)-config.offset;
     if(visible.Height<340*scale||visible.Width<450*scale)return Rectangle.Empty;
     bool external=atRight>=min && config.outside;
-    if(!external&&!simulate&&(measured==null||!measured.Ok||measured.owner!=h||measured.window!=r.Area))return Rectangle.Empty;
     int right=visible.Right-(int)Math.Ceiling(5*scale);
-    int room=external?atRight:simulate?visible.Width/4:right-measured.guard;
-    room-=config.offset;
-    if(room<min)return Rectangle.Empty;
-    if(room<148*scale)focus=true;
-    // Reserve only the opaque core at the right. Wing tips extend into the
-    // masked underlay in the same proportions as the full reference plate.
+    if(external&&atRight<148*scale)focus=true;
     bool tall=!focus;
     double ratio=tall?(1650.0/1584):1.0;
-    double protectedRatio=tall&&!external?(790.0/1584):ratio;
+    double maxWidth=external?atRight:Math.Min(visible.Width*.42,right-visible.Left-config.offset);
     int reserve=(int)Math.Ceiling(37*scale);
     int top=visible.Top+(int)Math.Max(82*scale,visible.Height*.315);
     int bottom=visible.Bottom-reserve;
     if(bottom-top<82*scale)return Rectangle.Empty;
-    double intended=tall?visible.Height*.555:(focus?109:365)*scale;
-    int height=(int)Math.Floor(Math.Min(Math.Min(1620,Math.Min(intended*config.size/100.0,room/protectedRatio)),bottom-top));
+    double intended=tall?visible.Height*.555:109*scale;
+    int height=(int)Math.Floor(Math.Min(Math.Min(1620,Math.Min(intended*config.size/100.0,maxWidth/ratio)),bottom-top));
     int side=(int)Math.Floor(height*ratio);
     if(side<64||(!external&&side>visible.Width-config.offset-(int)(6*scale)))return Rectangle.Empty;
     int x=external?visible.Right+(int)(8*scale)+config.offset:right-side-config.offset;

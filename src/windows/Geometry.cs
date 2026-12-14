@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Diagnostics;
 using System.Windows.Automation;
@@ -12,11 +13,14 @@ namespace Astral {
 internal sealed class Clearance {
  internal IntPtr owner;
  internal Rectangle window,editor;
+ // Compact ChatGPT composers put the model selector and action buttons
+ // beside the editable field. Protect the whole row, recheck the field.
+ internal Rectangle composer;
  AutomationElement boundEditor;
  internal string checkedBy="pending";
  internal int guard,elapsed;
  // One transient menu envelope, never a list of text spans or a row mask.
- internal Rectangle popup;
+ internal Rectangle popup,panel;
  internal bool blocked;
  internal string reason="unavailable";
  internal bool Ok{get{return !blocked&&editor.Width>0&&guard>=editor.Right&&guard>window.Left&&guard<=window.Right;}}
@@ -31,6 +35,38 @@ internal sealed class Clearance {
    if(r.IsEmpty||r.Width<1||r.Height<1||double.IsInfinity(r.Width)||double.IsInfinity(r.Height))return Rectangle.Empty;
    return Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
  }
+ internal static Rectangle ComposerBounds(Rectangle frame,double scale,Rectangle edit,
+                                         List<Rectangle> groups,List<Rectangle> buttons){
+   if(edit.Width<=135*scale||edit.Bottom<=frame.Top+frame.Height*.48)return Rectangle.Empty;
+   if(edit.Width>frame.Width*.21)return edit;
+   // A short Edit alone could be a search field. Require a compact toolbar
+   // around it with actions on BOTH sides, using only cached rectangles.
+   foreach(var row in groups){
+     if(!row.Contains(edit)||row.Height>edit.Height+60*scale||
+        row.Width<Math.Min(frame.Width*.21,480*scale)||
+        row.Left>frame.Left+frame.Width*.65||row.Right<frame.Left+frame.Width*.4)continue;
+     bool before=false,after=false;
+     foreach(var button in buttons){
+       if(!row.Contains(button)||button.Bottom<=edit.Top||button.Top>=edit.Bottom)continue;
+       if(button.Right<=edit.Left)before=true;
+       if(button.Left>=edit.Right)after=true;
+       if(before&&after)return row;
+     }
+   }
+   return Rectangle.Empty;
+ }
+ // Keep the detached tools separate: they only affect local opacity.
+ internal void SetMargin(int far,List<Rectangle> rightControls,double scale){
+   panel=Rectangle.Empty;
+   foreach(var b in rightControls){
+     if(b.Left>=composer.Right+16*scale)
+       panel=panel.IsEmpty?b:Rectangle.Union(panel,b);
+     else far=Math.Max(far,b.Right);
+   }
+   guard=Math.Max(far+(int)Math.Ceiling(9*scale),composer.Right+(int)Math.Ceiling(23*scale));
+   blocked=guard>window.Right-95*scale;
+   reason=blocked?"wide content":"ready";
+ }
  internal static Clearance Measure(IntPtr target) {
    var info=new Clearance{owner=target};
    var sw=Stopwatch.StartNew();
@@ -42,7 +78,11 @@ internal sealed class Clearance {
      var root=AutomationElement.FromHandle(target);
      if(root==null)return info;
      var cache=Query(true);
-     int far=frame.Left,entrances=0;
+     int far=frame.Left;
+     var groups=new List<Rectangle>();
+     var buttons=new List<Rectangle>();
+     var rightControls=new List<Rectangle>();
+     var edits=new List<KeyValuePair<Rectangle,AutomationElement>>();
      using(cache.Activate()){
        // A single batched request instead of polling individual messages.
        var all=root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
@@ -54,7 +94,7 @@ internal sealed class Clearance {
          if(type==ControlType.Window||type==ControlType.Menu||type==ControlType.MenuItem||type==ControlType.ToolTip){
            if(b.Top>frame.Top+60*scale&&b.Right>frame.Left+frame.Width*.59){
              if(type==ControlType.Window && (b.Width>frame.Width*.46||b.Height>frame.Height*.65)){
-               info.blocked=true;info.reason="dialog";return info;
+               info.popup=b;info.blocked=true;info.reason="dialog";return info;
              }
              info.popup=info.popup.IsEmpty?b:Rectangle.Union(info.popup,b);
            }
@@ -63,24 +103,33 @@ internal sealed class Clearance {
          // UIA walks each menu before its children. Avoid treating its labels as
          // new permanent reading columns or as a second chat composer.
          if(!info.popup.IsEmpty&&info.popup.Contains(b))continue;
-         if(type==ControlType.Edit&&b.Width>Math.Max(135*scale,frame.Width*.21)&&b.Bottom>frame.Top+frame.Height*.48){
-           if(b.Width>info.editor.Width){info.editor=b;info.boundEditor=e;}
-           entrances++;
-         }
+         if(type==ControlType.Group)groups.Add(b);
+         if(type==ControlType.Button)buttons.Add(b);
+         if(type==ControlType.Edit)edits.Add(new KeyValuePair<Rectangle,AutomationElement>(b,e));
          if(type==ControlType.Text||type==ControlType.Image||type==ControlType.Hyperlink||
              type==ControlType.Button||type==ControlType.Edit||type==ControlType.DataGrid||
              type==ControlType.Table||type==ControlType.Tree||type==ControlType.ComboBox||
              type==ControlType.ListItem||type==ControlType.CheckBox||type==ControlType.TabItem||
              type==ControlType.ProgressBar||type==ControlType.Slider||type==ControlType.RadioButton){
-           if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale)
-              far=Math.Max(far,b.Right);
+           if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale){
+             if(b.Left>frame.Left+frame.Width*.60&&b.Right>frame.Left+frame.Width*.80)
+               rightControls.Add(b);
+             else far=Math.Max(far,b.Right);
+           }
          }
        }
      }
-     if(entrances!=1){info.reason="no unique editor";return info;}
-     info.guard=Math.Max(far+(int)Math.Ceiling(9*scale),info.editor.Right+(int)Math.Ceiling(23*scale));
-     if(info.guard>frame.Right-95*scale){info.blocked=true;info.reason="wide content";return info;}
-     info.reason="ready";
+     foreach(var edit in edits){
+       var row=ComposerBounds(frame,scale,edit.Key,groups,buttons);
+       if(row.IsEmpty)continue;
+       if(info.boundEditor!=null){
+         // The old and new composers coexist briefly during navigation.
+         info.editor=Rectangle.Empty;info.reason="multiple editors";return info;
+       }
+       info.editor=edit.Key;info.boundEditor=edit.Value;info.composer=row;
+     }
+     if(info.boundEditor==null){info.reason="no editor";return info;}
+     info.SetMargin(far,rightControls,scale);
    }catch(Exception){info.guard=info.window.Left;info.reason="geometry unavailable";}
    finally{info.elapsed=(int)sw.ElapsedMilliseconds;}
    return info;
@@ -128,20 +177,19 @@ internal sealed class Clearance {
 }
 internal sealed class Guard {
   Clearance last;
-  Task<Clearance> work;
+  Task<Clearance> work,retired;
   int generation,activeGeneration;
   IntPtr observed;
   Rectangle bounds;
   readonly Stopwatch timer=Stopwatch.StartNew(),valid=Stopwatch.StartNew(),uncertain=new Stopwatch();
-  bool fullCheck,passive,retry,warm;
+  bool fullCheck,passive,retry,warm,refreshNow;
   internal string Status {get{return last==null?"measuring":last.reason;}}
   public void Pause(){
     if(observed!=IntPtr.Zero){generation++;observed=IntPtr.Zero;last=null;}
-    passive=false;retry=false;warm=false;uncertain.Reset();
+    passive=false;retry=false;warm=false;refreshNow=false;uncertain.Reset();
   }
-  // A valid snapshot is reusable only on the same HWND at the same size and position.
-  // A confirmed large dialog or busy side pane invalidates it immediately. Brief
-  // Chromium hit-test misses cause a new measurement without a one-frame blackout.
+  // Keep the latest mask for this HWND only. A confirmed obstruction
+  // replaces it immediately. Neither a miss nor a dialog hides the HWND.
   internal void Accept(Clearance got){
     if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked)){
       last=got;timer.Restart();if(fullCheck)valid.Restart();
@@ -157,15 +205,23 @@ internal sealed class Guard {
     if(!foreground){
       if(!passive){generation++;passive=true;uncertain.Reset();}
     }else if(passive){
-      passive=false;retry=true;timer.Restart();
+      // A passive measurement may describe the page we just switched away from.
+      generation++;passive=false;refreshNow=true;
     }
     if(uncertain.ElapsedMilliseconds>3000)last=null;
-    return last!=null&&last.Ok?last:null;
+    return last;
   }
   public Clearance Read(IntPtr h,Rectangle destination,bool foreground){
     Native.Rect r;
     if(h==IntPtr.Zero||!Native.GetWindowRect(h,out r)){Pause();return null;}
     Snapshot(h,r.Area,foreground);
+    // UI Automation calls cannot be cancelled. Let one superseded call
+    // drain without delaying the new foreground window or queuing a task
+    // per switch. Only work from the current generation may be accepted.
+    if(retired!=null&&retired.IsCompleted)retired=null;
+    if(work!=null&&activeGeneration!=generation&&!work.IsCompleted&&retired==null){
+      retired=work;work=null;
+    }
     if(work!=null&&work.IsCompleted){
       var got=work.Status==TaskStatus.RanToCompletion?work.Result:null;
       if(activeGeneration==generation&&(!passive||fullCheck))Accept(got);
@@ -181,10 +237,12 @@ internal sealed class Guard {
       return Snapshot(h,r.Area,false);
     }
     var interval=retry?(last==null?580:120):last==null?0:last.Ok?710:1400;
-    if(work==null&&timer.ElapsedMilliseconds>=interval){
+    if(work==null&&(refreshNow||timer.ElapsedMilliseconds>=interval)){
       activeGeneration=generation;
       var saved=last;
-      fullCheck=retry||last==null||!last.Ok||!last.popup.IsEmpty||destination.IsEmpty||valid.ElapsedMilliseconds>Math.Max(11500,last.elapsed*17);
+      fullCheck=refreshNow||retry||last==null||!last.Ok||!last.popup.IsEmpty||destination.IsEmpty||
+                valid.ElapsedMilliseconds>Math.Max(!last.panel.IsEmpty?2200:11500,last.elapsed*17);
+      refreshNow=false;
       bool refresh=fullCheck;
       work=Task.Run(()=>Native.GetForegroundWindow()!=h?null:refresh?Clearance.Measure(h):(saved.Recheck(destination)?saved:null));
     }
