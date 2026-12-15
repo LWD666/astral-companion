@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Threading;
+using System.Collections.Generic;
 namespace Astral {
 // A one-way geometry adapter. Never asks for Name, title, HelpText, Value,
 // TextPattern, image bytes, selection, keys, input events, focus or pointer data.
@@ -12,7 +13,9 @@ namespace Astral {
 internal sealed class Clearance {
  internal IntPtr owner;
  internal Rectangle window,editor;
- AutomationElement boundEditor;
+ AutomationElement boundEditor,boundDock;
+ Rectangle dockAnchor;
+ internal Rectangle dock;
  internal string checkedBy="pending";
  internal int guard,elapsed;
  // One transient menu envelope, never a list of text spans or a row mask.
@@ -31,6 +34,20 @@ internal sealed class Clearance {
    if(r.IsEmpty||r.Width<1||r.Height<1||double.IsInfinity(r.Width)||double.IsInfinity(r.Height))return Rectangle.Empty;
    return Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
  }
+ // A compact edge button and its nested icon do not form a full reading
+ // column. Restrict the actor only. UIA also lists clipped carousel items
+ // beyond the visible chat column, so never punch holes into the sky.
+ internal static bool EdgeButton(Rectangle frame,Rectangle box,double scale){
+    return box.Left>=frame.Right-frame.Width*.18&&box.Right>=frame.Right-4*scale&&
+           box.Width>=24*scale&&box.Width<=Math.Min(180*scale,frame.Width*.18)&&
+           box.Height>=18*scale&&box.Height<=Math.Min(124*scale,frame.Height*.17)&&
+           box.Top>=frame.Top+frame.Height*.28&&box.Bottom<=frame.Bottom;
+ }
+ internal static bool Adjacent(Rectangle left,Rectangle right,double scale){
+    var gap=right.Left-left.Right;
+    return gap>=0&&gap<=10*scale&&Math.Abs(left.Top-right.Top)<=2*scale&&
+        Math.Abs(left.Height-right.Height)<=2*scale&&Math.Abs(left.Width-right.Width)<=2*scale;
+ }
  internal static Clearance Measure(IntPtr target) {
    var info=new Clearance{owner=target};
    var sw=Stopwatch.StartNew();
@@ -43,6 +60,8 @@ internal sealed class Clearance {
      if(root==null)return info;
      var cache=Query(true);
      int far=frame.Left,entrances=0;
+     var buttons=new List<Rectangle>();
+     var nearEdge=new List<Rectangle>();
      using(cache.Activate()){
        // A single batched request instead of polling individual messages.
        var all=root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
@@ -63,6 +82,9 @@ internal sealed class Clearance {
          // UIA walks each menu before its children. Avoid treating its labels as
          // new permanent reading columns or as a second chat composer.
          if(!info.popup.IsEmpty&&info.popup.Contains(b))continue;
+         if(type==ControlType.Button&&info.dock.IsEmpty&&EdgeButton(frame,b,scale)){
+           info.dock=info.dockAnchor=b;info.boundDock=e;continue;
+         }
          if(type==ControlType.Edit&&b.Width>Math.Max(135*scale,frame.Width*.21)&&b.Bottom>frame.Top+frame.Height*.48){
            if(b.Width>info.editor.Width){info.editor=b;info.boundEditor=e;}
            entrances++;
@@ -72,12 +94,23 @@ internal sealed class Clearance {
              type==ControlType.Table||type==ControlType.Tree||type==ControlType.ComboBox||
              type==ControlType.ListItem||type==ControlType.CheckBox||type==ControlType.TabItem||
              type==ControlType.ProgressBar||type==ControlType.Slider||type==ControlType.RadioButton){
-           if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale)
-              far=Math.Max(far,b.Right);
+           if(b.Bottom>=frame.Top+frame.Height*.31&&b.Top<frame.Bottom-24*scale){
+              if(b.Right>frame.Left+frame.Width*.80&&(type==ControlType.Button||type==ControlType.Image)){
+                 if(type==ControlType.Button)buttons.Add(b);
+                 nearEdge.Add(b);
+              }else far=Math.Max(far,b.Right);
+           }
          }
        }
      }
      if(entrances!=1){info.reason="no unique editor";return info;}
+     // The adjacent thumbnail may precede the edge anchor in UIA order.
+     if(!info.dock.IsEmpty){
+       foreach(var box in buttons)if(Adjacent(box,info.dockAnchor,scale)){
+          info.dock=Rectangle.Union(box,info.dockAnchor);break;
+       }
+     }
+     foreach(var box in nearEdge)if(info.dock.IsEmpty||!info.dock.Contains(box))far=Math.Max(far,box.Right);
      info.guard=Math.Max(far+(int)Math.Ceiling(9*scale),info.editor.Right+(int)Math.Ceiling(23*scale));
      if(info.guard>frame.Right-95*scale){info.blocked=true;info.reason="wide content";return info;}
      info.reason="ready";
@@ -96,6 +129,7 @@ internal sealed class Clearance {
      // Chromium's asynchronous hit test. Retain only the editor reference
      // for one explicit bounding-box read while this window is in front.
      var eb=AsBox(boundEditor.Current.BoundingRectangle);
+     if(boundDock!=null&&AsBox(boundDock.Current.BoundingRectangle)!=dockAnchor)return false;
      if(eb.Width<1||Math.Abs(eb.Right-editor.Right)>2||Math.Abs(eb.Left-editor.Left)>2||
         Math.Abs(eb.Bottom-editor.Bottom)>12||eb.Top<editor.Top-6)return false;
      var cache=Query();
@@ -129,24 +163,29 @@ internal sealed class Clearance {
 internal sealed class Guard {
   Clearance last;
   Task<Clearance> work;
-  int generation,activeGeneration;
+  readonly Stopwatch pending=new Stopwatch();
+  int generation,activeGeneration,misses;
+  string reason="measuring";
   IntPtr observed;
   Rectangle bounds;
   readonly Stopwatch timer=Stopwatch.StartNew(),valid=Stopwatch.StartNew(),uncertain=new Stopwatch();
   bool fullCheck,passive,retry,warm;
-  internal string Status {get{return last==null?"measuring":last.reason;}}
+  internal string Status {get{return last==null?reason:last.reason;}}
   public void Pause(){
     if(observed!=IntPtr.Zero){generation++;observed=IntPtr.Zero;last=null;}
-    passive=false;retry=false;warm=false;uncertain.Reset();
+    passive=false;retry=false;warm=false;misses=0;reason="measuring";uncertain.Reset();
   }
   // A valid snapshot is reusable only on the same HWND at the same size and position.
   // A confirmed large dialog or busy side pane invalidates it immediately. Brief
   // Chromium hit-test misses cause a new measurement without a one-frame blackout.
   internal void Accept(Clearance got){
+    reason=got==null?"measurement missed":got.reason;
     if(got!=null&&got.owner==observed&&got.window==bounds&&(got.Ok||got.blocked)){
       last=got;timer.Restart();if(fullCheck)valid.Restart();
+      misses=got.Ok?0:Math.Min(6,misses+1);
       retry=false;uncertain.Reset();
     }else{
+      if(last==null||!last.Ok)misses=Math.Min(6,misses+1);
       retry=true;timer.Restart();if(!uncertain.IsRunning)uncertain.Start();
     }
   }
@@ -166,27 +205,31 @@ internal sealed class Guard {
     Native.Rect r;
     if(h==IntPtr.Zero||!Native.GetWindowRect(h,out r)){Pause();return null;}
     Snapshot(h,r.Area,foreground);
+    if(work!=null&&!work.IsCompleted&&pending.ElapsedMilliseconds>30000)
+       throw new TimeoutException("Geometry timeout");
     if(work!=null&&work.IsCompleted){
       var got=work.Status==TaskStatus.RanToCompletion?work.Result:null;
       if(activeGeneration==generation&&(!passive||fullCheck))Accept(got);
       work=null;
     }
-    // Allow one initial, HWND-scoped measurement when starting from Explorer
+    // Retry a failed HWND-scoped measurement at low frequency when starting from Explorer
     // with a single client open. Never sample screen points while unfocused.
     if(passive){
-      if(!warm&&last==null&&work==null){
-        warm=fullCheck=true;activeGeneration=generation;
-        work=Task.Run(()=>Clearance.Measure(h));
+      if(work==null&&(last==null||last.blocked)&&(!warm||timer.ElapsedMilliseconds>=15000)){
+        timer.Restart();warm=fullCheck=true;activeGeneration=generation;
+        pending.Restart();work=Task.Run(()=>Clearance.Measure(h));
       }
       return Snapshot(h,r.Area,false);
     }
     var interval=retry?(last==null?580:120):last==null?0:last.Ok?710:1400;
+    // Avoid repeated full UIA walks on screens without a usable chat layout.
+    if(misses>=3)interval=Math.Max(interval,misses>=5?5000:2200);
     if(work==null&&timer.ElapsedMilliseconds>=interval){
       activeGeneration=generation;
       var saved=last;
       fullCheck=retry||last==null||!last.Ok||!last.popup.IsEmpty||destination.IsEmpty||valid.ElapsedMilliseconds>Math.Max(11500,last.elapsed*17);
       bool refresh=fullCheck;
-      work=Task.Run(()=>Native.GetForegroundWindow()!=h?null:refresh?Clearance.Measure(h):(saved.Recheck(destination)?saved:null));
+      pending.Restart();work=Task.Run(()=>Native.GetForegroundWindow()!=h?null:refresh?Clearance.Measure(h):(saved.Recheck(destination)?saved:null));
     }
     return Snapshot(h,r.Area,true);
   }

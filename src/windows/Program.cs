@@ -70,10 +70,14 @@ internal static class Program {
       Log("test mode");
    }
    Directory.CreateDirectory(Data);
+   if(follow&&!Test){
+     if(args.Length==2&&args[1].StartsWith(@"Local\Astral-"))Recovery.Attach(args[1]);
+     else return Recovery.Run(args.Contains("--on-login"));
+   }
    bool owner;
    using(var mutex=new Mutex(true,"Local\\AstralCompanion-"+(Test?"qa":follow?"follow":"studio"),out owner)){
     if(!owner){
-      if(!Test)MessageBox.Show(follow?"陪伴窗已运行。请右击系统托盘中的星轨伴行图标。":"预览窗口已打开。","星轨伴行");
+      if(!Test&&!follow)MessageBox.Show(follow?"陪伴窗已运行。请右击系统托盘中的星轨伴行图标。":"预览窗口已打开。","星轨伴行");
       return 0;
     }
     try{
@@ -83,7 +87,7 @@ internal static class Program {
       var view=new Surface(follow);
       Application.ThreadException+=delegate(object s,ThreadExceptionEventArgs e){view.Fail(e.Exception);};
       Application.Run(view);
-    }catch(Exception ex){Log(ex.ToString());if(!Test)MessageBox.Show(ex.Message,"Astral Companion");return 1;}
+    }catch(Exception ex){Log(ex.ToString());if(!Test&&!follow)MessageBox.Show(ex.Message,"Astral Companion");return 1;}
     finally{mutex.ReleaseMutex();}
    }
    return Environment.ExitCode;
@@ -103,6 +107,10 @@ internal sealed class Surface:Form {
  Preferences prefs;
  bool follow,ready,closing,active,locked;
  IntPtr target,simulated;
+ IntPtr focusHook,displayedOn;
+ Standby.Callback focusHandler;
+ bool syncQueued,aligning;
+ readonly Stopwatch settling=new Stopwatch();
  Rectangle destination;
  NotifyIcon tray;
  readonly System.Windows.Forms.Timer tick=new System.Windows.Forms.Timer();
@@ -182,9 +190,11 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
        if(follow){
          if(Program.Bench)await BenchOverlay();else if(Program.Test){await TestOverlay();}
          else{
-           if(prefs.visible&&!SystemInformation.HighContrast)target=Native.SingleClient();
-           readyFlag.Set();Track();tick.Start();
-           if(prefs.visible&&!active&&!SystemInformation.HighContrast&&!File.Exists(Program.Config)){
+           target=Native.SingleClient();
+           focusHandler=ForegroundChanged;
+           focusHook=Standby.Watch(focusHandler);
+           readyFlag.Set();Recovery.Note(focusHook!=IntPtr.Zero?"ready foreground events":"ready fallback");Track();tick.Start();
+           if(prefs.visible&&!active&&!SystemInformation.HighContrast&&!File.Exists(Program.Config)&&!Recovery.Managed){
              await Task.Delay(1600);
              if(!closing&&prefs.visible&&!active&&!File.Exists(Program.Config)){
                Program.Save(prefs);
@@ -194,7 +204,9 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
            }
          }
        }else if(Program.Test)await TestPreview();
-     }else if(m=="painted"&&follow&&active&&painted!=null)painted.Set();
+     }else if(m=="painted"&&follow&&active&&painted!=null){
+       painted.Set();if(!firstPaint){firstPaint=true;Recovery.Note("first paint");}
+     }
    }catch(Exception ex){Fail(ex);}
  }
  internal sealed class Placement {
@@ -211,16 +223,62 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
     popup=menu.IsEmpty?null:new[]{menu.Left-client.Left,menu.Top-client.Top,menu.Right-client.Left,menu.Bottom-client.Top}
    };
  }
+ readonly Stopwatch missing=new Stopwatch();
+ // Z order is changed by Windows before our next background layout tick.
+ // Reinsert this pane immediately. The callback never measures UIA, changes
+ // focus, raises the client, or retains information about other windows.
+ void ForegroundChanged(IntPtr hook,uint evt,IntPtr hwnd,int obj,int child,uint thread,uint timestamp){
+    if(closing||returning||aligning||!ready||hwnd==IntPtr.Zero||hwnd!=target)return;
+    if(!Program.Test&&Native.GetForegroundWindow()!=hwnd)return;
+    aligning=true;
+    try{
+       if(active&&displayedOn==hwnd&&plane.Visible&&plane.link.View.IsVisible&&
+          (Program.Test||Native.Chat(hwnd)))plane.Stack(hwnd);
+       if(!syncQueued&&!Program.Test){
+          syncQueued=true;
+          BeginInvoke(new Action(delegate{syncQueued=false;Track();}));
+       }
+    }catch(InvalidOperationException){syncQueued=false;}
+    finally{aligning=false;}
+ }
+ bool AlignOrWait(Rectangle bounds){
+    if(plane.Stack(target)){settling.Reset();return true;}
+    // If Windows is still moving the same unpinned client above the skin,
+    // leave its last frame intact for one short transition, never over a dialog.
+    if(!active||displayedOn!=target||Native.GetForegroundWindow()!=target||
+       !Native.Chat(target)||DirectPane.Pinned(target)||DirectPane.Pinned(plane.Handle)||
+       !plane.Visible||plane.Bounds!=bounds||!Above(target,plane.Handle))return false;
+    if(!settling.IsRunning)settling.Start();
+    return settling.ElapsedMilliseconds<350;
+ }
+ readonly Stopwatch hiddenFor=new Stopwatch(),noticeAge=new Stopwatch();
+ bool firstPaint,returning,reported;
+ internal static bool ReleaseRenderer(bool hasTarget,long absentMs){
+   return !hasTarget&&absentMs>=10000;
+ }
  void Track(){
-   if(!ready||closing)return;
+   if(!ready||closing||returning)return;
+   Recovery.Beat();
    var front=Program.Test?simulated:Native.GetForegroundWindow();
-   if(target!=IntPtr.Zero&&!Native.IsWindow(target)){target=IntPtr.Zero;locked=false;}
+   if(!Program.Test&&target!=IntPtr.Zero&&!Native.OwnedByClient(target)){
+      target=Native.SingleClient();locked=false;
+   }
    if(Program.Test)target=simulated;
    else if(front!=target&&(!locked||target==IntPtr.Zero)&&Native.Chat(front)&&Native.ClientSizeOk(front))target=front;
    var h=target;
    bool candidate=Program.Test?(h!=IntPtr.Zero):Native.Chat(h);
    bool focused=front==h,focus=false;
    bool usable=candidate&&prefs.visible&&!SystemInformation.HighContrast;
+   if(!Program.Test){
+      if(h!=IntPtr.Zero)missing.Reset();
+      else if(!missing.IsRunning)missing.Start();
+      if(ReleaseRenderer(h!=IntPtr.Zero,missing.ElapsedMilliseconds)){
+         returning=true;Environment.ExitCode=Recovery.IdleExit;
+         BeginInvoke(new Action(Close));return;
+      }
+      int cadence=!usable?750:focused?125:400;
+      if(tick.Interval!=cadence)tick.Interval=cadence;
+   }
    if(!usable)geometry.Pause();
    var measured=usable&&!Program.Test?geometry.Read(h,destination,focused):null;
    var box=usable?Native.Fit(h,prefs,out focus,measured,Program.Test):Rectangle.Empty;
@@ -238,6 +296,16 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
       SetActivity(p,focused,outside,!focused&&Native.Covered(front,bounds));
    }else p.visible=false;
    ApplyFrame(p,bounds,box,candidate);
+   if(!Program.Test&&prefs.visible){
+      if(active){
+         if(reported)Recovery.Note("overlay restored");
+         reported=false;hiddenFor.Reset();
+      }else if(!hiddenFor.IsRunning)hiddenFor.Start();
+      else if(!reported&&hiddenFor.ElapsedMilliseconds>8000&&(!noticeAge.IsRunning||noticeAge.ElapsedMilliseconds>=300000)){
+         reported=true;noticeAge.Restart();
+         Recovery.Note("overlay paused: "+(!candidate?"client unavailable":!usable?"accessibility mode":geometry.Status));
+      }
+   }
  }
  static void SetActivity(Preferences p,bool focused,bool outside,bool covered){
    // The detached mode has no protected slot inside the host.
@@ -250,7 +318,7 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
      if(active)Program.Log("hidden");
      if(painted!=null&&active)painted.Reset();
      if(plane.Visible||plane.link.View.IsVisible)plane.Suspend();
-     destination=Rectangle.Empty;active=false;
+     destination=Rectangle.Empty;active=false;displayedOn=IntPtr.Zero;settling.Reset();
      if(state!="hidden"){
        tray.Text=!prefs.visible?"星轨伴行 · 已隐藏":!candidate?"星轨伴行 · 等待 Codex":"星轨伴行 · 检查右侧空间";
        state="hidden";
@@ -259,19 +327,20 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
      return;
    }
    var key=Program.Json.Serialize(cfg);
-   if(state==key&&active&&bounds==plane.Bounds&&plane.Visible){
-     if(plane.Stack(target))return;
-     cfg.visible=false;ApplyFrame(cfg,bounds,box,false);return;
+   if(active&&displayedOn==target&&bounds==plane.Bounds&&plane.Visible&&plane.link.View.IsVisible){
+     if(!AlignOrWait(bounds)){cfg.visible=false;ApplyFrame(cfg,bounds,box,false);return;}
+     if(state==key)return;
+   }else{
+     if(!plane.Position(bounds,target)){
+       cfg.visible=false;ApplyFrame(cfg,bounds,box,false);return;
+     }
+     plane.link.View.NotifyParentWindowPositionChanged();
+     settling.Reset();
    }
-   destination=box;active=true;
+   destination=box;active=true;displayedOn=target;
    tray.Text="星轨伴行 · "+(cfg.mode=="focus"?"专注":"动态陪伴")+"  ·  "+cfg.fps+" FPS";
-   bool jump=plane.Bounds!=bounds;
    state=key;
-   if(!plane.Position(bounds,target)){
-     cfg.visible=false;ApplyFrame(cfg,bounds,box,false);return;
-   }
    plane.link.View.CoreWebView2.PostWebMessageAsJson(key);
-   if(jump)plane.link.View.NotifyParentWindowPositionChanged();
  }
  async Task InspectTiming(){
    if(!ready||closing){MessageBox.Show("请先让 Codex 回到前台。","星轨伴行 · 渲染状态");return;}
@@ -321,17 +390,21 @@ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
    it.Add(new ToolStripSeparator());
     Item(it,"查看帧率与停顿",false,async delegate{await InspectTiming();});
    Item(it,"恢复默认",false,delegate{prefs=new Preferences();Changed();});
-   Item(it,"退出陪伴",false,Close);
+   Item(it,"退出陪伴",false,delegate{Recovery.Note("tray quit");Recovery.Quit();Close();});
    tray.ContextMenuStrip=menu;if(old!=null)old.Dispose();
  }
  internal void Fail(Exception ex){
    if(closing)return;
    Program.Log(ex.ToString());Environment.ExitCode=1;
+   if(!Program.Test&&follow){Recovery.Note("failure "+ex.GetType().Name);BeginInvoke(new Action(Close));return;}
    if(!Program.Test)MessageBox.Show("请确认系统已安装 Microsoft Edge WebView2 Runtime。\n"+ex.Message,"星轨伴行 · 启动提示");
    Close();
  }
  protected override void OnFormClosing(FormClosingEventArgs e){
+    if(follow&&!Program.Test&&(e.CloseReason==CloseReason.WindowsShutDown||Environment.ExitCode==0))Recovery.Quit();
     closing=true;deadline.Stop();tick.Stop();
+    if(focusHook!=IntPtr.Zero){Standby.UnhookWinEvent(focusHook);focusHook=IntPtr.Zero;}
+    GC.KeepAlive(focusHandler);
     if(tray!=null){tray.Visible=false;tray.Dispose();}
     if(readyFlag!=null){readyFlag.Reset();readyFlag.Dispose();}
     if(painted!=null)painted.Dispose();
@@ -415,6 +488,58 @@ async Task BenchOverlay(){
  }
 
 
+ [System.Runtime.InteropServices.DllImport("user32.dll")]
+ static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+ void CheckActivation(Form sample,Rectangle scene,Rectangle actor,Preferences test){
+    int hides=0,covered=0;
+    EventHandler visibility=delegate{if(!plane.Visible)hides++;};
+    plane.VisibleChanged+=visibility;
+    var watch=Stopwatch.StartNew();
+    for(int i=0;i<12;i++){
+       // Only the synthetic, offscreen client moves. NOACTIVATE | NOSIZE | NOMOVE.
+       if(!SetWindowPos(sample.Handle,IntPtr.Zero,0,0,0,0,0x213))throw new Exception("test order");
+       if(Above(sample.Handle,plane.Handle))covered++;
+       ForegroundChanged(IntPtr.Zero,3,sample.Handle,0,0,0,0);
+       if(Native.GetWindow(sample.Handle,3)!=plane.Handle||!plane.Visible||!plane.link.View.IsVisible||
+          DirectPane.Pinned(plane.Handle)||Native.GetForegroundWindow()==plane.Handle)
+          throw new Exception("foreground ordering");
+       ApplyFrame(test,scene,actor,true);
+    }
+    plane.VisibleChanged-=visibility;
+    Program.Log("synthetic raises="+covered+" hides="+hides+" loop ms="+watch.ElapsedMilliseconds);
+    Require(covered==12&&hides==0,"12 returns restored without hiding or pinning");
+ }
+ async Task CheckThumbnailRow(Form sample,Rectangle scene,Rectangle actor,Rectangle editor,Preferences test){
+    var client=new Rectangle(-14800,40,3072,1824);
+    var row=new Rectangle(client.Left+2547,client.Top+524,557,164);
+    int top=client.Top+574,bottom=client.Top+1750;
+    Native.AvoidEdge(row,2,ref top,ref bottom);
+    var body=new Rectangle(client.Right-953,bottom-906,943,906);
+    Require(body.Top>=top&&!body.IntersectsWith(row),"thumbnail row clears actor");
+    var input=new Rectangle(client.Left+1114,client.Top+1624,1425,80);
+    var cfg=new Preferences{rest=true,geometry=MapStage(client,body,input,client.Left+2585,2,false,Rectangle.Empty)};
+    ApplyFrame(cfg,client,body,true);await Task.Delay(850);
+    Require(plane.Region==null&&plane.Visible&&plane.Bounds==client,"full native pane, no rectangular exclusion");
+    using(var stream=new MemoryStream()){
+       await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+       stream.Position=0;
+       using(var img=new Bitmap(stream)){
+          Require(img.Size==client.Size,"3072 x 1824 composition");
+          int samples=0,transparent=0;
+          var colors=new HashSet<int>();
+          // Regression fixture for a clipped thumbnail strip at 200% scaling.
+          for(int x=2543;x<3072;x+=8)for(int y=520;y<692;y+=8){
+             var c=img.GetPixel(x,y);
+             samples++;if(c.A==0)transparent++;colors.Add(c.ToArgb());
+          }
+          Program.Log("thumbnail strip samples="+samples+" transparent="+transparent+" colors="+colors.Count);
+          Require(transparent==0&&colors.Count>10,"continuous sky behind clipped thumbnails");
+       }
+    }
+    ApplyFrame(test,scene,actor,true);await Task.Delay(360);
+    Require(plane.Region==null&&plane.Visible&&plane.Bounds==scene,"no residual clip after scrolling");
+    CheckActivation(sample,scene,actor,test);
+ }
  async Task TestStack(Form sample,Rectangle scene,Rectangle actor,Rectangle editor,Preferences test){
     Require(!DirectPane.Pinned(plane.Handle)&&Native.GetWindow(sample.Handle,3)==plane.Handle,"normal z-order above client");
     var guard=new Guard();
@@ -462,6 +587,25 @@ async Task BenchOverlay(){
     return false;
  }
  async Task TestOverlay(){
+    Require(Native.CodexImage(@"C:\Program Files\WindowsApps\OpenAI.Codex_26.1209_x64__test\app\ChatGPT.exe")&&
+        Native.CodexImage(@"C:\Program Files\WindowsApps\OpenAI.Codex_26.1212_x64__test\app\ChatGPT.exe")&&
+        !Native.CodexImage(@"C:\Program Files\WindowsApps\OpenAI.ChatGPT_26.1212_x64__test\app\ChatGPT.exe"),
+        "package update and separate ChatGPT rejected");
+    Require(!ReleaseRenderer(true,20000)&&!ReleaseRenderer(false,9999)&&ReleaseRenderer(false,10000),"client relaunch grace");
+    var frame=new Rectangle(0,0,3072,1824);
+    var edge=new Rectangle(2829,956,275,164);
+    int top=574,bottom=1750;
+    Native.AvoidEdge(edge,2,ref top,ref bottom);
+    Require(Clearance.EdgeButton(frame,edge,2)&&top==1140&&bottom==1750&&
+       Clearance.Adjacent(new Rectangle(2547,956,275,164),edge,2)&&
+       !Clearance.Adjacent(new Rectangle(2547,740,275,164),edge,2)&&
+       !Clearance.EdgeButton(frame,new Rectangle(2340,200,732,1520),2)&&
+       !Clearance.EdgeButton(frame,new Rectangle(2010,930,275,164),2),
+       "edge button avoided, side panel and inline button still protected");
+    int retries=0;
+    Require(Recovery.Retry(ref retries,TimeSpan.Zero)&&Recovery.Retry(ref retries,TimeSpan.Zero)&&
+        Recovery.Retry(ref retries,TimeSpan.Zero)&&!Recovery.Retry(ref retries,TimeSpan.Zero)&&
+        Recovery.Retry(ref retries,TimeSpan.FromMinutes(5))&&retries==1,"bounded restart and reset");
     var skin=await plane.link.View.CoreWebView2.ExecuteScriptAsync("AstralName==='流萤 · 末光' && AstralRig.parts.length===54 && AstralGlass.wings.layers.length===7");
     Require(skin=="true","Firefly overlay runtime");
     // This test never selects the user's client. The test anchor and its
@@ -486,6 +630,7 @@ async Task BenchOverlay(){
       await Task.Delay(2200);
       Program.Log("DirectComposition "+await Timing());
       await CheckCanvas("Windows-Alpha");
+      await CheckThumbnailRow(sample,scene,actor,editor,test);
       Require(plane.Visible&&plane.Bounds==scene,"window bounds");
       await TestStack(sample,scene,actor,editor,test);
       Require(Native.WindowFromPoint(new Point(plane.Left+190,plane.Top+55))!=plane.Handle,"offscreen click through");

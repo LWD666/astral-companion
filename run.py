@@ -90,7 +90,8 @@ def main():
     subprocess.run([fw/'csc.exe','/nologo','/target:winexe','/platform:x64','/optimize+',
                     '/codepage:65001','/out:AstralCompanion.exe','/win32icon:'+str(src/'Firefly.ico'),
                     *['/r:'+name+'.dll' for name in refs],
-                    *[src/name for name in ('Program.cs','Direct.cs','Geometry.cs','Native.cs','Version.cs')]],
+                    *[src/name for name in ('Program.cs','Direct.cs','Geometry.cs','Native.cs',
+                                            'Recovery.cs','Standby.cs','Version.cs')]],
                    cwd=output,check=True)
     exe = output/'AstralCompanion.exe'
     print('Ready:',exe)
