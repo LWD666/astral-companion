@@ -1,8 +1,9 @@
 function mountScene(root,model) {
   const theme=new FireflyBackdrop();
   const canvas=document.createElement('canvas');
+  canvas.style.setProperty('corner-shape','round','important');
   canvas.style.setProperty('background','transparent','important');
-  Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',display:'block',
+  Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',display:'block',visibility:'hidden',
     transition:matchMedia('(prefers-reduced-motion: reduce)').matches?'none':
       'opacity 180ms ease'});
   root.appendChild(canvas);
@@ -28,14 +29,20 @@ function mountScene(root,model) {
   const refresh=()=>{
     const s=read();
     if(stopped||!s.visible||!layout)return;
-    const key=[s.scale,s.margin,s.scene,s.mode,s.immersion,s.amount,s.fps,s.link,s.state,dark,layout.quiet].join('|');
+    const focus=!!layout.focus;
+    const key=[s.scale,s.margin,s.scene,s.mode,s.immersion,s.amount,s.fps,s.link,s.state,dark,layout.quiet,!!layout.hidden,focus].join('|');
     if(key===previous)return;
     previous=key;
     const night=s.mode==='native'?dark:s.mode==='night';
     theme.set(s.scene&&s.mode!=='native'?s.mode:null,s.immersion,update);
-    stage.set({mode:'companion',visible:true,hourglass:true,particles:true,lights:true,
+    canvas.style.borderRadius=focus?'50%':'';
+    canvas.style.setProperty('background',focus?(night?'linear-gradient(150deg,#284868,#122339)':
+      'linear-gradient(150deg,#f1edff,#b0dfe9)'):'transparent','important');
+    canvas.style.boxShadow=focus?(night?'0 0 0 1px #97f5e9ad,0 0 13px #6ee6d633':
+      '0 0 0 1px #44869e70,0 3px 11px #18355321'):'none';
+    stage.set({mode:focus?'focus':'companion',visible:true,hourglass:!focus,particles:!focus,lights:true,
       amount:s.amount,fps:s.fps,phase:s.link?s.state:'idle',opacity:layout.quiet?24:100},
-      true,night);
+      !layout.hidden,night);
   };
   const adapter=new DshLayoutAdapter(root,read,(rect,isDark)=>{
     layout=rect;dark=isDark;
@@ -47,7 +54,7 @@ function mountScene(root,model) {
     canvas.style.clipPath=rect.corner?'polygon(46% 0,100% 0,100% 100%,0 100%,0 22%,46% 22%)':'none';
     canvas.style.visibility=rect.hidden?'hidden':'visible';
     refresh();
-    update({dock:quiet?'compact':'normal',dark,width:Math.round(w)});
+    update({dock:rect.hidden?'hidden':rect.focus?'focus':quiet?'compact':'normal',dark,width:rect.hidden?0:Math.round(w)});
   });
   let last=read();
   const unsubscribe=model.subscribe(()=>{

@@ -5,7 +5,7 @@ import * as server from '../lib/index.js';
 
 test('Bundle, Cordis patch and lazy client exports', () => {
   assert.equal(pkg.name,'dsh-firefly-companion');
-  assert.equal(pkg.version,'2.3.0');
+  assert.equal(pkg.version,'2.3.1-rc.2');
   assert.equal(pkg.main,'lib/index.js');
   assert.equal(pkg.exports['.'].default,'./'+pkg.main);
   assert.equal(pkg.exports['./client'].default,'./lib/client.js');

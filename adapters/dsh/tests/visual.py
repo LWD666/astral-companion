@@ -257,6 +257,83 @@ with tempfile.TemporaryDirectory(dir=root,prefix='.fixture-browser-') as tmp:
             return rect
         first=inspect('night')
         assert first['width']>300
+        # DSH's shell overlay persists while the main slot is replaced.
+        # Exercise both mutation orders, including a stale chat in the panel.
+        page.evaluate("""()=>{
+          window.host=document.querySelector('.mP3x-q_mainPanel');
+          window.chat=host.querySelector('[data-conversation-content]');
+          window.actor=root.querySelector('canvas');
+          window.original=Array.from(host.childNodes);
+          host.setAttribute('data-global-panel','true');
+        }""")
+        paused="""model.read().dock==='hidden' && model.read().width===0 &&
+          model.read().webgl2==='paused' && getComputedStyle(actor).visibility==='hidden'"""
+        resumed="""actor===root.querySelector('canvas') && model.read().width>100 &&
+          model.read().webgl2==='ready' && getComputedStyle(actor).visibility==='visible'"""
+        page.wait_for_function(paused,timeout=3000)
+        for name,w,h in [('plugins',1500,1224),('schedules',1492,1232)]:
+            page.set_viewport_size({'width':w,'height':h})
+            page.evaluate("""name=>{
+              const control=document.createElement('button');
+              control.id='panel-control';
+              control.textContent=name==='plugins'?'语音输入':'每周回顾';
+              control.style.cssText='position:absolute;right:9%;bottom:19%;padding:18px';
+              control.onclick=()=>control.setAttribute('aria-pressed','true');
+              host.replaceChildren(control);
+              if(name==='schedules')host.removeAttribute('data-global-panel');
+            }""",name)
+            page.locator('#panel-control').click(timeout=3000)
+            assert page.locator('#panel-control').get_attribute('aria-pressed')=='true'
+            page.evaluate("planes.clear()")
+            page.wait_for_timeout(150)
+            assert page.evaluate(paused) and page.evaluate("!planes.size && model.read().sky==='night'")
+        page.set_viewport_size({'width':1600,'height':960})
+        # Simulate the two real header shapes. The list starts directly below
+        # the action row; moving any part of the canvas down would cover it.
+        for name in ['plugins','schedules']:
+            page.evaluate("""name=>{
+              const plugin=name==='plugins';
+              host.setAttribute('data-global-panel','true');
+              const title=plugin?'data-plugin-header-part="title"':'';
+              const area=plugin?'data-plugin-panel':'data-testid="task-manager-page"';
+              const tools=plugin?'data-plugin-toolbar':'class="stub_creationActions"';
+              host.innerHTML=`<section ${area} style="height:100%">
+                <div data-plugin-bar data-natural>
+                  <header class="stub_pageHeading" style="display:flex;align-items:center;justify-content:space-between;height:92px;padding:0 32px">
+                    <h1 ${title} style="display:block;margin:0">Task page</h1>
+                    <div ${tools}><button id="tools">Options</button></div>
+                  </header>
+                </div><button id="list-row">Task row</button></section>`;
+            }""",name)
+            focus="""model.read().dock==='focus' && actor.style.borderRadius==='50%' &&
+              model.read().width>=36 && model.read().width<=72 && model.read().webgl2==='ready'"""
+            page.wait_for_function(focus,timeout=4000)
+            assert page.evaluate("""()=>{
+              const a=actor.getBoundingClientRect();
+              return a.width===a.height && a.right<document.querySelector('#tools').getBoundingClientRect().left &&
+                a.bottom<document.querySelector('#list-row').getBoundingClientRect().top &&
+                getComputedStyle(host).backgroundImage.includes('linear-gradient') &&
+                getComputedStyle(host.firstElementChild).backgroundColor==='rgba(0, 0, 0, 0)';
+            }""")
+            page.evaluate("""()=>{
+              const r=actor.getBoundingClientRect(), d=document.createElement('div');
+              d.id='interruption';d.setAttribute('role','menu');
+              d.style.cssText='position:fixed;inset:0';document.body.append(d);
+            }""")
+            page.wait_for_function(paused,timeout=3000)
+            page.evaluate("document.querySelector('#interruption').remove()")
+            page.wait_for_function(focus,timeout=3000)
+        page.evaluate("host.removeAttribute('data-global-panel');chat.dataset.conversationVariant='embedded';host.replaceChildren(...original)")
+        page.wait_for_timeout(100)
+        assert page.evaluate(paused)
+        page.evaluate("chat.dataset.conversationVariant='main'")
+        page.wait_for_function(resumed,timeout=3000)
+        for attr in ['inert','aria-hidden','hidden','data-global-panel']:
+            page.evaluate("key=>host.setAttribute(key,'true')",attr)
+            page.wait_for_function(paused,timeout=3000)
+            page.evaluate("key=>host.removeAttribute(key)",attr)
+            page.wait_for_function(resumed,timeout=3000)
+        print('PASS global panels, missing or embedded chat, controls and restored animation',flush=True)
         page.evaluate("""() => {
           document.querySelector('[data-phase]').dataset.phase='hero';
           document.querySelector('[data-conversation-content]').dataset.contentPhase='hero';

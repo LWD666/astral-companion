@@ -1,6 +1,6 @@
 {
   "name": "dsh-firefly-companion",
-  "version": "2.3.0",
+  "version": "2.3.1-rc.2",
   "description": "星轨伴行 · 流萤 DSH 版 | WebGL 2 动态皮肤与会话联动",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,

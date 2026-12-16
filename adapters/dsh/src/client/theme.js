@@ -75,7 +75,8 @@ body [data-code-block-content] pre,body [data-code-block-banner] {background:tra
 body [data-code-block-banner] {border-bottom-color:var(--ff-rim)}
 body .AhNOcG_bannerWrap {background:var(--dsw-alias-markdown-code-block-banner)!important}
 body :is([role=dialog],[role=alertdialog],dialog[open],[role=menu],[role=listbox],[data-menu-popup],
-  [data-menu-material],[data-menu-backing],[data-shortcut-modal],[data-global-panel],[data-approval-key],
+  [data-menu-material],[data-menu-backing],[data-shortcut-modal],[data-approval-key],
+  [data-global-panel]:not(:has([data-plugin-panel],[data-testid="task-manager-page"])),
   [data-question-panel],[data-session-panel="overlay"],[data-dockkit-float],[data-sidebar-right-panel] [data-dockkit-host=dock] > [data-dockkit-content],
   [data-sidebar-right-panel] [data-dockkit-empty]) {
   color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-overlay)!important;
@@ -83,6 +84,35 @@ body :is([role=dialog],[role=alertdialog],dialog[open],[role=menu],[role=listbox
 }
 body [data-menu-material] > ._4xPJAW_material {
   background:transparent!important;backdrop-filter:none!important
+}
+/* Keep the single sky continuous across the two task surfaces. Do not
+   change the solid base token shared by dialogs, menus and editors. */
+body [data-global-panel]:has(:is([data-plugin-panel],[data-testid="task-manager-page"])) {
+  color:var(--dsw-alias-label-primary);
+  --ff-page-tint:${night?'#0c193338':'#eef6ff54'};
+  background:linear-gradient(90deg,transparent,var(--ff-page-tint) min(64px,12%),
+    var(--ff-page-tint) 92%,transparent)!important;
+  backdrop-filter:none!important;box-shadow:none!important;
+  text-shadow:0 1px 4px ${night?'#08132799':'#f6faff99'}
+}
+body [data-global-panel] :is([data-plugin-panel],[data-testid="task-manager-page"]),
+body [data-global-panel] [data-plugin-bar][data-natural]::before {
+  background:transparent!important
+}
+body [data-global-panel] [data-plugin-bar][data-natural][data-scrolled]::before {
+  background:${night?'#101d34ed':'#eaf3ffed'}!important;
+  backdrop-filter:var(--ff-blur)!important
+}
+body [data-global-panel] [data-testid="task-manager-page"] [class$="_recommendation"]:not(:hover):not(:focus-visible) {
+  background:${night?'#10213b54':'#f6faff66'}!important;
+  box-shadow:inset 0 0 0 1px ${night?'#bde9fa16':'#30577819'}
+}
+body [data-global-panel] [data-testid="task-manager-page"] [class$="_recommendation"] :has(> [class$="_tileGlyph"]) {
+  background:${night?'#76e2d614':'#2d97aa14'}!important;
+  box-shadow:inset 0 0 0 1px var(--ff-rim)
+}
+body [data-global-panel] :is([role="dialog"],[role="menu"],[data-menu-popup],button,input,textarea) {
+  text-shadow:none
 }`;
 }
 

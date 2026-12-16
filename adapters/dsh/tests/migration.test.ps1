@@ -10,7 +10,7 @@ Push-Location -LiteralPath $root
 try {
     $env:NODE_OPTIONS = '--preserve-symlinks --preserve-symlinks-main'
     $pkg = Get-Content -LiteralPath package.json -Raw -Encoding UTF8 | ConvertFrom-Json
-    Assert-MigrationCase ($pkg.name -ceq 'dsh-firefly-companion' -and $pkg.version -ceq '2.3.0' -and
+    Assert-MigrationCase ($pkg.name -ceq 'dsh-firefly-companion' -and $pkg.version -ceq '2.3.1-rc.2' -and
         $pkg.exports.'.'.default -ceq './lib/index.js' -and $pkg.exports.'./client'.default -ceq './lib/client.js' -and
         $pkg.dsh.bundle.patch -ceq './cordis.patch.yml' -and !$pkg.dependencies) 'link contract and no runtime dependencies'
     $pins = @{

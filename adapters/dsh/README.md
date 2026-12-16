@@ -1,12 +1,16 @@
-# 星轨伴行 · 流萤 DSH 原生插件 v2.3.0
+# 星轨伴行 · 流萤 DSH 原生插件 v2.3.1-rc.2
 
-[项目主页](https://github.com/LWD666/astral-companion) · [发布说明](https://github.com/LWD666/astral-companion/releases/tag/v2.3.0) · [星夜](https://github.com/LWD666/astral-companion/blob/main/docs/dsh-night.png) · [黎明](https://github.com/LWD666/astral-companion/blob/main/docs/dsh-dawn.png)
+[项目主页](https://github.com/LWD666/astral-companion) · [已发布版本](https://github.com/LWD666/astral-companion/releases) · [星夜](https://github.com/LWD666/astral-companion/blob/main/docs/dsh-night.png) · [黎明](https://github.com/LWD666/astral-companion/blob/main/docs/dsh-dawn.png)
+
+新会话和对话页显示完整的流萤。进入「插件」或「自动化任务」时，流萤自动切换为页头的圆形专注头像，保留眨眼和发丝微动，收起蝶翼、沙漏和星尘。返回对话后自动恢复全身，无需更改偏好。
+
+星夜和黎明主题的这两页与侧栏共用一张背景。滚动插件列表时，固定标题栏会加深底色，避免文字叠在一起。仅立绘模式保留 DSH 原配色。
 
 ## 安装
 
-1. [下载 DSH 插件 ZIP](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip)，全部解压到准备长期保留的位置。打开 `dsh-firefly-companion` 文件夹，确认里面有 `package.json`、`cordis.patch.yml` 和 `lib`。
-2. 在 DeepSeek Harness Desktop 打开「设置 → 插件 → 添加插件」，选本地目录或粘贴上一步的文件夹完整路径。核对名称 `dsh-firefly-companion` 和版本 `2.3.0`，安装并启用。
-3. 完全退出 DSH（包括托盘）再启动，进入「设置 → 星轨伴行」。切换星夜或黎明，展开「诊断自检」确认 WebGL 2 显示 `ready`。
+1. 将 `dsh-firefly-companion-v2.3.1-rc.2.zip` 全部解压到准备长期保留的位置。打开 `dsh-firefly-companion` 文件夹，确认里面有 `package.json`、`cordis.patch.yml` 和 `lib`。
+2. 在 DeepSeek Harness Desktop 打开「插件 → 添加插件」，选本地目录或粘贴上一步的文件夹完整路径。核对名称 `dsh-firefly-companion` 和版本 `2.3.1-rc.2`，安装并启用。
+3. 完全退出 DSH（包括托盘）再启动。打开新对话确认人物可见，再切到插件和自动化任务检查右侧控件。切回对话即可继续使用。在「设置 → 星轨伴行」可以切换星夜或黎明。
 
 安装后请保留插件目录。已用本地链接安装的用户请先停用旧版，避免重复加载。需要 DSH Desktop 的本地插件功能、WebGL 2 和至少 4096 像素的纹理上限。已用 DSH 0.3.0-rc.1 的宿主模块做离线测试，其他版本的界面与接口可能不同。
 
@@ -32,6 +36,8 @@
 - 布局仅读取元素位置、尺寸和主题标记。正文区域的翼尖连续淡化。窄屏没有足够留白时，整幅缩小至低透明度，可能与正文视觉重叠。原生顶层弹窗可能盖住部分图层。画布不接受鼠标或键盘事件。
 
 ## 自检与隐私
+
+诊断中的「专注头像」表示正在使用页头留白。页头滚出屏幕、工具栏太挤、弹层占位或无法识别主界面时，画布会暂时隐藏，WebGL 2 显示 `paused`。有空间后会自动恢复。
 
 诊断提供版本、纹理上限、画布宽度、帧率、丢失与恢复计数、订阅能力和状态枚举。帧率需观察至少一秒。ready 为就绪，background 为失焦，paused 为隐藏，still 为静态，lost 等待上下文恢复，unavailable 表示缺少 WebGL 2，failed 表示图形或资源初始化失败。需要至少 4096 的纹理上限。
 

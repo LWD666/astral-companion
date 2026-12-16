@@ -1,16 +1,32 @@
 # 星轨伴行 · 流萤
 
-写代码时，流萤坐在窗边，发丝轻摆，蝶翼舒展。想留出更多阅读空间，Codex 可以切到「专注」，DSH 可以只保留立绘。
+写代码时，流萤坐在窗边，发丝轻摆，蝶翼舒展。Codex 可以从托盘切换到「专注」。在新版 DSH 插件里，打开「插件」或「自动化任务」，流萤会自动收进页头的小圆框，给开关和任务卡片让出位置。
 
-**[v2.3.0 发布页](https://github.com/LWD666/astral-companion/releases/tag/v2.3.0)** · [资源使用说明](ASSETS.md) · 非官方同人作品，仅限个人免费、非商业体验。两端都内置角色、动作和背景，无需为皮肤配置 API Key。
+**[DSH 自动专注版 · v2.3.1-rc.2 预发布](https://github.com/LWD666/astral-companion/releases/tag/v2.3.1-rc.2)** · [v2.3.0 稳定版](https://github.com/LWD666/astral-companion/releases/tag/v2.3.0) · [资源使用说明](ASSETS.md)
+
+非官方同人作品，仅限个人免费、非商业体验。两端都内置角色、动作和背景，无需为皮肤配置 API Key。
 
 | 使用环境 | 下载 | 打开方式 |
 | --- | --- | --- |
-| DeepSeek Harness Desktop | [DSH 原生插件 v2.3.0](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip) | 解压后在 DSH 中添加本地插件 |
+| DeepSeek Harness Desktop | [自动专注版 v2.3.1-rc.2](https://github.com/LWD666/astral-companion/releases/download/v2.3.1-rc.2/dsh-firefly-companion-v2.3.1-rc.2.zip) · [稳定版 v2.3.0](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip) | 解压后在 DSH 中添加本地插件，两个版本选一个 |
 | Windows x64 版 Codex | [Windows 绿色包 v2.2.0-rc.1](https://github.com/LWD666/astral-companion/releases/download/v2.2.0-rc.1/AstralCompanion-Firefly-v2.2.0-rc.1-win-x64.zip) | 解压后双击 `AstralCompanion.exe`，沿用第一期版本 |
 | 先离线看看 | [仓库源码](https://github.com/LWD666/astral-companion/archive/refs/heads/main.zip) | 解压后双击 `web/preview.html` |
 
-## 从 2.0 到 2.3 的四项升级
+## DSH 实机展示 · 换页时，流萤也会换个位置
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/dsh-focus/night-plugins.png"><img src="docs/dsh-focus/night-plugins.png" alt="星夜插件页，圆形流萤头像在刷新按钮左边，右侧开关完整可见" width="100%"></a></td>
+    <td width="50%"><a href="docs/dsh-focus/dawn-tasks.png"><img src="docs/dsh-focus/dawn-tasks.png" alt="黎明自动化任务页，头像靠近新建按钮，下方两列推荐卡片清晰可见" width="100%"></a></td>
+  </tr>
+  <tr><td align="center"><b>星夜 · 插件</b><br>开关露出来了，向下滚动时头像还会缩小。</td><td align="center"><b>黎明 · 自动化任务</b><br>头像在「新建」左侧，任务说明和时间都能看清。</td></tr>
+</table>
+
+头像保留眨眼和发丝微动。回到对话，流萤自动恢复全身。星夜与黎明两套主题都沿用侧栏背后的天空，插件标题栏和任务卡片也跟着换色。无需手动开启专注模式。
+
+以上为 Windows 上 DeepSeek Harness Desktop 0.3.0-rc.1 的独立测试窗口截图。点击图片可看原图，也可以[查看两套主题的 8 张实机图和升级步骤](docs/dsh-focus/README.md)。
+
+## 角色与主题
 
 - **星夜与黎明**　DSH 两套主题各覆盖 263 个 `--dsw-*` 颜色变量。星空延伸至顶栏、侧栏、账号区和会话页签，菜单与审批浮层保留磨砂底。
 - **角色融入背景**　WebGL 2 着色器让翼尖在正文边缘逐渐淡出，沙漏下方的湖面与背景平滑衔接。窄窗或弹窗出现时，角色会缩小、移位或暂时隐藏。
@@ -29,11 +45,11 @@
 
 两张预览均使用虚构会话和 DSH 样式在本地离线渲染。
 
-1. [下载 DSH 插件 ZIP](https://github.com/LWD666/astral-companion/releases/download/v2.3.0/dsh-firefly-companion-v2.3.0.zip)，全部解压到准备长期保留的位置。打开 `dsh-firefly-companion` 文件夹，确认里面有 `package.json`、`cordis.patch.yml` 和 `lib`。
-2. 在 DeepSeek Harness Desktop 打开「设置 → 插件 → 添加插件」，选本地目录或粘贴上一步的文件夹完整路径。核对名称 `dsh-firefly-companion` 和版本 `2.3.0`，安装并启用。
-3. 完全退出 DSH（包括托盘）再启动，进入「设置 → 星轨伴行」。切换星夜或黎明，展开「诊断自检」确认 WebGL 2 显示 `ready`。
+1. [下载自动专注版 ZIP](https://github.com/LWD666/astral-companion/releases/download/v2.3.1-rc.2/dsh-firefly-companion-v2.3.1-rc.2.zip)，全部解压到准备长期保留的位置。打开 `dsh-firefly-companion` 文件夹，确认里面有 `package.json`、`cordis.patch.yml` 和 `lib`。
+2. 在 DeepSeek Harness Desktop 打开「插件 → 添加插件」，选本地目录或粘贴上一步的文件夹完整路径。核对名称 `dsh-firefly-companion` 和版本 `2.3.1-rc.2`，安装并启用。
+3. 从「应用 → 退出」关闭 DSH，再重新打开。切到「插件」看页头头像，再回到新会话看全身立绘。「设置 → 星轨伴行」中可切换星夜或黎明。
 
-安装后请保留插件目录。已用本地链接安装的用户请先停用旧版，避免重复加载。需要 DSH Desktop 的本地插件功能、WebGL 2 和至少 4096 像素的纹理上限。已用 DSH 0.3.0-rc.1 的宿主模块做离线测试，其他版本的界面与接口可能不同。
+已有旧版的用户请先看[升级与回退](docs/dsh-focus/README.md)。安装后请保留插件目录。需要 DSH Desktop 的本地插件功能、WebGL 2 和至少 4096 像素的纹理上限。已在 DSH 0.3.0-rc.1 上实测，其他版本的界面与接口可能不同。
 
 [插件设置、备份与回滚](adapters/dsh/README.md) · [插件源码](adapters/dsh/src)
 
@@ -47,7 +63,7 @@
 - **缩略图旁的黑块**　人物避开右侧缩略图，星空背景保持连续，避免横向图片列表导致整层消失或留下黑块。
 - **切回时闪烁**　切回 Codex 时立即调整皮肤窗口层级，减少短暂消失，不抢焦点、不全局置顶。
 
-以上修复已合入 Windows 源码。可运行 `python -B run.py` 编译使用。上方的 Windows 绿色包仍为 v2.2.0-rc.1，尚未包含这些修改。DSH 插件版本不变。
+以上修复已合入 Windows 源码。可运行 `python -B run.py` 编译使用。上方的 Windows 绿色包仍为 v2.2.0-rc.1，尚未包含这些修改。此次自动专注更新仅适用于 DSH。
 
 ![流萤与星砂，绿色版在 Windows 独立欣赏窗中的实际画面](docs/流萤-绿色包实测.png)
 

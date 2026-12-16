@@ -3,9 +3,27 @@ const subject=FireflyGlass.views.safe[2]/FireflyGlass.views.wide[2];
 const box=(left,top,right,bottom)=>({left,top,right,bottom});
 const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 const inset=(b,n)=>box(b.left+n,b.top+n,b.right-n,b.bottom-n);
-function dock({width,height,main,sidebar,rightbar,flow,blocks,hero=false},s) {
-  let area=box(Math.max(0,main?.left||0,sidebar?.right||0),Math.max(42,main?.top||0),
-    Math.min(width,main?.right||width,rightbar?.left??width),Math.min(height,main?.bottom||height));
+// Keep the focus portrait in the gap between the page heading and its actions.
+// Never place it over the scrolling list, or reserve space by moving host controls.
+function focusDock({panel,title,actions,obstacles},s) {
+  if(!title||title.top<panel.top||title.bottom>panel.bottom)return;
+  const cy=Math.round((title.top+title.bottom)/2);
+  const right=Math.floor(Math.min(actions.left,panel.right)-Math.max(14,Math.min(24,s.margin)));
+  const max=Math.min(72,Math.max(42,Math.round(66*s.scale/100)),right-title.right-12,
+    2*(cy-panel.top-7),2*(panel.bottom-cy-7));
+  for(let w=Math.floor(max/2)*2;w>=36;w-=2) {
+    const x=right-w,y=cy-w/2;
+    const badge=box(x,y,right,y+w);
+    if(obstacles.every(r=>!overlaps(badge,inset(r,-6))))
+      return {x,y,w,h:w,fade:0,quiet:false,focus:true,hidden:false};
+  }
+}
+function dock({width,height,main,sidebar,rightbar,flow,blocks,hero=false,globalPanel=false,heading},s) {
+  // shell.overlay outlives the main slot. A missing chat is not an empty window.
+  if(globalPanel||!main)return (globalPanel&&heading&&focusDock(heading,s))||
+    {x:0,y:0,w:0,h:0,fade:0,quiet:false,hidden:true};
+  let area=box(Math.max(0,main.left,sidebar?.right||0),Math.max(42,main.top),
+    Math.min(width,main.right,rightbar?.left??width),Math.min(height,main.bottom));
   const covered=area.right-area.left<48||area.bottom-area.top<48;
   if(covered)area=box(0,0,width,height);
   const pad=Math.min(s.margin,(area.right-area.left)*.075,(area.bottom-area.top)*.075);
@@ -68,7 +86,11 @@ function dock({width,height,main,sidebar,rightbar,flow,blocks,hero=false},s) {
 }
 
 const selectors={
-  main:'[data-conversation-content]:not([data-conversation-variant="embedded"])',
+  main:'[data-conversation-content][data-conversation-variant="main"]',
+  globalPanel:'[data-global-panel]:not([data-global-panel="false"])',
+  taskPage:'[data-plugin-panel],[data-testid="task-manager-page"]',
+  title:'[data-plugin-bar]:not([data-measuring]) [data-plugin-header-part="title"],[data-testid="task-manager-page"] [class$="_pageHeading"] > h1',
+  actions:'[data-plugin-bar]:not([data-measuring]) [data-plugin-toolbar],[data-testid="task-manager-page"] [class$="_creationActions"]',
   sidebar:'[class*="_sidebarCol"], [data-sidebar-mask] + div, [data-sidebar-col]',
   rightbar:'[data-rightbar-col]', flow:'[data-chat-flow]',
   editor:'[data-composer-card], [data-composer-input], [data-composer-dock]',
@@ -98,21 +120,40 @@ class DshLayoutAdapter {
         }
         return out;
       };
-      const main=rects(document,selectors.main)[0];
-      const scope=main?.el||document;
-      const hero=main?.el.getAttribute('data-content-phase')==='hero';
-      const flow=hero?null:rects(scope,selectors.flow)[0]?.rect;
-      const popups=rects(document,selectors.popup).map(v=>v.rect);
-      const editors=rects(scope,selectors.editor);
-      const seat=rects(scope,'[data-composer-seat]');
-      const blockers=hero&&editors.length?rects(scope,selectors.hero):seat;
-      const blocks=[...editors,...blockers,...rects(document,'[data-shell-bottom]')].map(v=>v.rect).concat(popups);
-      const sidebar=rects(document,selectors.sidebar)[0]?.rect;
-      const rightbar=rects(document,selectors.rightbar)[0]?.rect;
+      // The global panel can become active before React removes the old chat.
+      const global=rects(document,selectors.globalPanel)[0];
+      const globalPanel=!!global;
+      const main=rects(document,selectors.main).find(({el})=>!el.closest('[hidden],[inert],[aria-hidden="true"]'));
+      const input={width,height,main:main?.rect,globalPanel};
+      if(globalPanel) {
+        const page=rects(global.el,selectors.taskPage)[0];
+        if(page&&!page.el.closest('[hidden],[inert],[aria-hidden="true"]')) {
+          const title=rects(global.el,selectors.title)[0];
+          const actions=rects(global.el,selectors.actions)[0];
+          if(title&&actions) {
+            const r=page.rect;
+            const panel=box(Math.max(0,r.left),Math.max(0,r.top),Math.min(width,r.right),Math.min(height,r.bottom));
+            const head=title.el.closest('header')||title.el.parentElement;
+            const parts=rects(head,'[data-plugin-header-part]:not([inert]),button,[role="tab"],[role="button"]');
+            input.heading={panel,title:title.rect,actions:actions.rect,
+              obstacles:[...parts,...rects(document,selectors.popup)].map(v=>v.rect)};
+          }
+        }
+      } else if(main) {
+        const scope=main.el;
+        input.hero=scope.getAttribute('data-content-phase')==='hero';
+        input.flow=input.hero?null:rects(scope,selectors.flow)[0]?.rect;
+        const editors=rects(scope,selectors.editor);
+        const blockers=rects(scope,input.hero&&editors.length?selectors.hero:'[data-composer-seat]');
+        input.blocks=[...editors,...blockers,...rects(document,'[data-shell-bottom]'),
+          ...rects(document,selectors.popup)].map(v=>v.rect);
+        input.sidebar=rects(document,selectors.sidebar)[0]?.rect;
+        input.rightbar=rects(document,selectors.rightbar)[0]?.rect;
+      }
       for(const el of observed)if(!next.has(el))resize.unobserve(el);
       for(const el of next)if(!observed.has(el))resize.observe(el);
       observed=next;
-      const layout=dock({width,height,main:main?.rect,flow,blocks,hero,sidebar,rightbar},read());
+      const layout=dock(input,read());
       const dark=document.body.hasAttribute('data-ds-dark-theme')||document.documentElement.hasAttribute('data-ds-dark-theme');
       const key=JSON.stringify([layout,dark]);
       if(key!==previous){previous=key;paint(layout,dark);}
@@ -121,7 +162,9 @@ class DshLayoutAdapter {
       if(records.some(m=>!root.contains(m.target)))schedule();
     });
     mutations.observe(document.documentElement,{childList:true,subtree:true,attributes:true,
-      attributeFilter:['data-content-phase','data-ds-dark-theme','data-sidebar-collapsed','data-rightbar-collapsed',
+      attributeFilter:['data-global-panel','data-conversation-content','data-conversation-variant','inert',
+        'data-plugin-panel','data-plugin-bar','data-testid','data-compact','data-natural','data-measuring',
+        'data-content-phase','data-ds-dark-theme','data-sidebar-collapsed','data-rightbar-collapsed',
         'data-rightbar-fullscreen','open','hidden','aria-hidden','class','style']});
     const events=[[window,'resize'],[document,'scroll'],[document,'transitionend'],[document,'visibilitychange']];
     for(const [el,k] of events)el.addEventListener(k,schedule,true);

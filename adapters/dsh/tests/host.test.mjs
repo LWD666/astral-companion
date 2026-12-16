@@ -165,6 +165,15 @@ const uiSource=name=>lib('dsh-client-ui-'+name,'lib/client.js');
 function containsAll(source,needles) {
   for(const needle of needles)assert.ok(source.includes(needle),needle);
 }
+test('plugins and schedules occupy the global main slot, distinct from conversation',()=>{
+  containsAll(uiSource('layout'),['"data-global-panel":panelId!==null','entryKey:panelId??`conversation`']);
+  containsAll(uiSource('conversation'),['"data-conversation-content"','"data-conversation-variant":props.variant','variant:`main`']);
+  for(const [name,id] of [['plugin-manager','plugins'],['schedule','schedules']]){
+    containsAll(uiSource(name),['const PANEL_ID=`'+id+'`','name:`main`,key:PANEL_ID']);
+  }
+  containsAll(uiSource('plugin-manager'),['"data-plugin-panel"','"data-plugin-header-part":`title`','"data-plugin-toolbar"','"data-plugin-bar"','`data-scrolled`']);
+  containsAll(uiSource('schedule'),['"data-testid":`task-manager-page`','_pageHeading','_creationActions']);
+});
 test('Windows preload mounts Shadow DOM menus and forwards computed caption colors to Electron',()=>{
   containsAll(get('lib/preload-app.cjs'),[
     'host.dataset.windowsMenu','host.attachShadow','root.dataset.windowsTitlebar',

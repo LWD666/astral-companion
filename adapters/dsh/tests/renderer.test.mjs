@@ -72,7 +72,15 @@ function graphics(fail=false){
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 async function mounted(gl,options={},extra={}){
-  const f=fixture(),env=load(gl,extra);
+  const f=fixture(),env=load(gl,{getComputedStyle:()=>({visibility:'visible'}),...extra});
+  const main={getBoundingClientRect:()=>({left:0,top:48,right:1500,bottom:900,width:1500,height:852}),
+    querySelectorAll:()=>[],getAttribute:()=>'active',closest:()=>null};
+  let panel=false,chat=true;
+  env.document.querySelectorAll=selector=>
+    selector.startsWith('[data-global-panel]')&&panel||selector.startsWith('[data-conversation-content]')&&chat?[main]:[];
+  env.navigate=(showChat,showPanel)=>{
+    chat=showChat;panel=showPanel;env.dispatch(env.winEvents,'resize');
+  };
   env.client.apply(f.ctx);const model=f.model();model.configure(options);
   const view=env.render(f,'shell.overlay');
   assert.equal(view.props.style.pointerEvents,'none');assert.equal(env.canvas().style.pointerEvents,'none');
@@ -87,6 +95,29 @@ async function mounted(gl,options={},extra={}){
   for(let i=0;i<20&&model.read().webgl2==='loading';i++)await settle();
   return {env,model,dispose};
 }
+test('leaving chat stops drawing and returning resumes the same canvas',async()=>{
+  const gl=graphics(),{env,model,dispose}=await mounted(gl,{scene:false});
+  const canvas=env.canvas();
+  let now=0;
+  for(const [chat,panel] of [[true,true],[false,true],[false,false]]){
+    env.navigate(chat,panel);env.tick(now+=100);
+    assert.equal(canvas.style.visibility,'hidden');
+    assert.equal(model.report().dock,'hidden');
+    assert.equal(model.report().webgl2,'paused');
+    assert.equal(model.report().width,0);
+    const n=gl.counts.frames;
+    model.configure({fps:60,scale:150});
+    env.tick(now+=100);env.tick(now+=100);
+    assert.equal(gl.counts.frames,n);
+    assert.equal(env.frames.size,0);
+    env.navigate(true,false);env.tick(now+=100);
+    assert.equal(env.canvas(),canvas);
+    assert.equal(canvas.style.visibility,'visible');
+    assert.equal(model.report().webgl2,'ready');
+    assert(gl.counts.frames>n);
+  }
+  await dispose();
+});
 test('30 and 60 FPS scheduling on 60/75/144 Hz, background throttle, hidden pause',async()=>{
   const gl=graphics(),{env,model,dispose}=await mounted(gl);
   assert.equal(model.read().webgl2,'ready');assert.equal(env.bitmaps(),0);

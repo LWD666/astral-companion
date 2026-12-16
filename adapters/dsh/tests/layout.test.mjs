@@ -32,12 +32,41 @@ test('menu and approval displace without hiding the actor',()=>{
   assert(blocks.every(b=>!overlaps(r.rect,b)));
   assert(r.w>100);
 });
-test('compact viewport, full overlay and absent markers retain the complete view',()=>{
-  const d={width:380,height:640,main:null,sidebar:null,flow:box(12,0,370,620),blocks:[box(0,510,380,640)]};
+test('compact chat and full modal preserve existing layout rules',()=>{
+  const d={width:380,height:640,main:box(0,0,380,640),sidebar:null,flow:box(12,0,370,620),blocks:[box(0,510,380,640)]};
   const r=layout(d);
   assert(r.quiet&&r.rect.bottom<510&&r.w>100);
   assert(layout({...d,blocks:[box(0,0,380,640)]}).quiet);
   assert(!layout({...d,flow:null,blocks:[]}).quiet);
+});
+test('unknown pages and stale chats cannot host a full-length actor',()=>{
+  for(const [width,height] of [[1500,1224],[1492,1232],[430,900]]) {
+    for(const state of [{main:null},{globalPanel:true,main:box(0,0,width,height)}]) {
+      const result=dock({width,height,...state},{scale:150,margin:0});
+      assert.equal(result.hidden,true);
+      assert.equal(result.w,0);
+      assert.equal(result.h,0);
+    }
+  }
+});
+const heading={panel:box(250,40,1500,920),title:box(300,70,420,98),
+  actions:box(1240,68,1450,102),obstacles:[]};
+function focus(overrides={},settings={}) {
+  return dock({...base,globalPanel:true,heading:{...heading,...overrides}},
+    {scale:100,margin:12,...settings});
+}
+test('focus badge stays between title and toolbar regardless of chat zoom',()=>{
+  for(const scale of [45,80,100,150]) {
+    const r=focus({},{scale});
+    assert(r.focus&&!r.hidden&&r.w===r.h&&r.w>=36&&r.w<=72);
+    assert(r.x+r.w<heading.actions.left && r.x>heading.title.right);
+    assert(r.y>=heading.panel.top+6);
+  }
+});
+test('scrolled, crowded or obstructed headers never fall back to the list',()=>{
+  for(const bad of [{title:box(310,4,420,30)},{actions:box(450,68,530,102)},
+      {obstacles:[box(1120,38,1300,112)]},{title:null}])assert(focus(bad).hidden);
+  assert(focus({obstacles:[box(1150,110,1400,300)]}).w<focus().w);
 });
 test('zoom and margin apply in a clear viewport',()=>{
   const r=layout({flow:null},{margin:33,scale:50});

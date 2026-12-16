@@ -243,7 +243,7 @@ const FireflyStage = (() => {
     }
     set(settings,visible,dark){
       const prev=this.settings;
-      const changed=prev.fps!==settings.fps || prev.amount!==settings.amount || this.dark!==dark || this.visible!==visible;
+      const changed=prev.mode!==settings.mode || prev.fps!==settings.fps || prev.amount!==settings.amount || this.dark!==dark || this.visible!==visible;
       this.settings=settings;
       this.visible=!!visible&&this.settings.visible;
       this.dark=dark;
@@ -253,7 +253,7 @@ const FireflyStage = (() => {
     sync(){
       if(this.scheduled)cancelAnimationFrame(this.scheduled);
       this.scheduled=0;this.last=null;this.next=0;
-      if(this.ready)this.events.status(document.hidden?'paused':this.slow.matches||!this.settings.amount?'still':this.focused?'ready':'background');
+      if(this.ready)this.events.status(document.hidden||!this.visible?'paused':this.slow.matches||!this.settings.amount?'still':this.focused?'ready':'background');
       if(this.disposed||!this.ready||!this.visible||document.hidden||this.events.manual)return;
       this.render(0);
       // A covered desktop client may start before ever becoming foreground.
@@ -282,7 +282,7 @@ const FireflyStage = (() => {
       const seat=s.mode!=='focus'&&s.hourglass&&!options.view&&!options.modelOnly;
       const wings=s.mode!=='focus'&&!options.view&&!options.modelOnly;
       const portrait=false;
-      let [x,y,w,h]=s.mode==='focus'?[666,129,456,456]:wings?FireflyGlass.views.wide:this.rig.view;
+      let [x,y,w,h]=s.mode==='focus'?this.rig.focus:wings?FireflyGlass.views.wide:this.rig.view;
       if(ratio>w/h){x-=(h*ratio-w)*.5;w=h*ratio}else{y-=(w/ratio-h)*.5;h=w/ratio}
       if(options.view)[x,y,w,h]=options.view;
       gl.viewport(0,0,c.width,c.height);gl.clear(gl.COLOR_BUFFER_BIT);

@@ -21,7 +21,7 @@ function FireflySettings({model}) {
     ['WebGL 2',s.webgl2],['纹理上限',s.maxTextureSize??'—'],['丢失 / 恢复',s.losses+' / '+s.restores],
     ['实测 / 目标 FPS',s.measured+' / '+s.fps],['当前会话',s.link?s.state:'未联动'],
     ['订阅',s.events.join(' · ')||'无'],['宿主 / 星空',(s.dark?'深色':'浅色')+' / '+s.sky],
-    ['画布宽度',s.width+' px · '+(s.dock==='compact'?'窄屏退让':'正常')]
+    ['画布宽度',s.dock==='hidden'?'暂时隐藏，留白充足时自动恢复':s.width+' px · '+(s.dock==='focus'?'专注头像':s.dock==='compact'?'窄屏退让':'正常')]
   ];
   return h('section',{style:{margin:'0 auto',padding:'14px 20px',maxWidth:660,lineHeight:1.6,overflowWrap:'anywhere'}},
     h('h2',{style:{fontSize:18,display:'flex',gap:10,alignItems:'center'}},
