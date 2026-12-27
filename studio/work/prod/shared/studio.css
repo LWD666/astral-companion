@@ -1,0 +1,42 @@
+*{box-sizing:border-box}
+body{font:15px/1.5 'Segoe UI','Microsoft Yahei UI',sans-serif;user-select:none;color:#123552;background:#d6f0ff}
+#stageBox{width:100vw;height:100svh;position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 32%,#d5f6ff,#54b7eb)}
+#stageBox .frame{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:50% 50%;isolation:isolate}
+#stageBox .place{inset:-55% -65% -55%;background-size:cover;background-position:center;filter:blur(30px)}
+#stageBox .beach{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-5;mask-image:linear-gradient(90deg,transparent 0%,black 4%,black 96%,transparent 100%),linear-gradient(transparent,black 3%,black 95%,transparent);mask-composite:intersect}
+#stageBox .cast{aspect-ratio:3/2;pointer-events:none}
+#stageBox .wide .cast{width:575px;left:732px;height:790px;top:23px}
+#stageBox .paper{z-index:1}
+#stageBox .free{position:absolute;inset:0;background-size:cover;background-position:center;display:grid;place-items:center}
+#stageBox .free canvas{display:block;width:min(94vw,90svh);height:min(94vw,90svh);position:relative;top:-4vh;filter:drop-shadow(0 8px 20px #3b74cc22)}
+.logoGlass,.glassDock,#reveal,#skip{--glass:linear-gradient(137deg,#ffffffc9,#e2f6ffc2 44%,#f5f4ffbf);position:fixed;z-index:20;display:flex;align-items:center;background:var(--glass);box-shadow:0 8px 32px #103c681c,inset 0 -1px 2px #fff9,inset 0 1px 0 white;backdrop-filter:saturate(1.32) blur(25px);border:1px solid #fff9;color:#14344c}
+.logoGlass{top:clamp(13px,2.8vh,32px);left:clamp(14px,2vw,32px);gap:10px;border-radius:44px;padding:7px 17px 7px 8px;pointer-events:none}
+.logoGlass img{width:33px;height:33px}.logoGlass strong{letter-spacing:1.8px;font-size:15px}.logoGlass em{font:600 9px 'Segoe UI';letter-spacing:2px;border-left:1px solid #254e6c3b;padding-left:12px;opacity:.77}
+.glassDock{bottom:clamp(12px,3.4vh,40px);left:50%;transform:translateX(-50%);border-radius:34px;padding:8px 11px;align-items:center;gap:7px;white-space:nowrap}
+.glassDock .sep{width:1px;height:23px;background:currentColor;opacity:.15;margin:0 4px}
+.glassDock button,.glassDock select,#skip,#reveal{color:inherit;appearance:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 13px;height:43px;font-size:14px;font-weight:500;border-radius:29px;letter-spacing:.25px;gap:7px}
+.glassDock button svg{display:block}
+.glassDock button:hover,.pose:hover{background-color:#ffffff88;color:#1f4871}
+.glassDock button:active{transform:scale(.97)}
+.switch{display:flex;gap:3px}.switch button{padding:0 15px 0 7px;gap:0}.switch button[aria-pressed=true]{background:linear-gradient(125deg,#fff,#ffffffe0);color:#174d74;box-shadow:0 2px 9px #15396519,0 0 0 1px #497dac10;font-weight:600}
+.avatar{width:30px;height:30px;overflow:hidden;border-radius:50%;position:relative;background:#87ceff;display:block;margin-right:8px;box-shadow:0 0 0 1px white}
+.avatar img{position:absolute}.ff img{width:315%;left:-151%;top:-13%}.rb img{width:478%;left:-259%;top:-20%}
+.pose{position:relative;display:flex;align-items:center;gap:7px;border-radius:23px;justify-content:space-between;width:125px;padding:0 11px;height:43px}
+.glassDock .pose select{background:transparent;border:0;outline-offset:2px;position:absolute;inset:0;width:100%;padding-left:35px;padding-right:16px;font-size:14px}
+.pose option{background:#f3f7fc;color:#113e65}
+.glassDock #action{background:linear-gradient(115deg,#276cbb,#6253be 82%);color:white;box-shadow:inset 0 1px 1px #fff4,0 2px 5px #3225ad24;padding:0 17px}
+body[data-skin=firefly] #action{background:linear-gradient(120deg,#106b7c,#117565)}
+.glassDock #action:hover{filter:brightness(1.1)}
+.glassDock #hide{padding:0;width:38px}
+#reveal{top:16px;right:16px;width:42px;padding:0;display:none;opacity:.56}
+#reveal:hover{opacity:1}.clean #reveal{display:block}.clean #reveal svg{margin:auto}
+.clean .logoGlass,.clean .glassDock{display:none}
+#loading{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:8;background:#fff9;backdrop-filter:blur(18px);border-radius:28px;padding:15px 26px}
+#clipBox{position:fixed;inset:0;background:#091a31;z-index:24;cursor:pointer}
+#clipBox video{width:100%;height:100%;object-fit:contain}
+#skip{position:absolute;right:18px;top:18px;height:34px;color:#123555}
+body.dark{background:#101b30}.dark .glassDock,.dark .logoGlass,.dark #reveal{background:linear-gradient(120deg,#132a47c4,#1b314ac7,#183350ad);border-color:#d0ebff40;box-shadow:inset 0 1px 0 #fff5,0 13px 32px #03183338;color:#e6f9ff}
+.dark .glassDock button:hover,.dark .pose:hover{color:#123552;background-color:#fff9}
+@media(max-width:790px){.glassDock .more,.logoGlass em{display:none}.glassDock{gap:3px;padding:6px}.glassDock button,.glassDock #action{padding:0 9px}.avatar{width:24px;height:24px;margin-right:4px}}
+@media(max-width:580px){.glassDock{width:318px;justify-content:center;flex-wrap:wrap;gap:3px 2px;border-radius:23px}.glassDock button,.pose,.pose select{height:37px;font-size:13px}.glassDock .sep{display:none}.glassDock .switch{flex-basis:100%;justify-content:center}.glassDock .switch .more{display:block}.glassDock .pose{width:113px}.logoGlass{transform:scale(.87);transform-origin:top left}}
+@media(max-height:510px){.glassDock{bottom:6px;scale:.81;transform-origin:left bottom}.logoGlass{display:none}}

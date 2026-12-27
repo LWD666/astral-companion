@@ -19,3 +19,19 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# v3 offline inputs, pinned by studio/SHA256.json
+!/studio/work/prod/combined-win/sdk/Microsoft.Web.WebView2.Core.dll
+!/studio/work/prod/combined-win/sdk/Microsoft.Web.WebView2.WinForms.dll
+!/studio/work/prod/combined-win/sdk/WebView2Loader.dll
+!/studio/work/prod/shared/assets/flow.mp4
+!/studio/work/prod/opening/assets/premiere-1080.mp4
+/studio/outputs/
+/studio/work/prod/web/
+/studio/work/prod/combined-web/
+/studio/work/prod/combined-win/bin/
+/studio/work/prod/combined-win/build/
+/studio/work/prod/combined-win/proof/
+/studio/work/prod/combined-dsh/dsh-firefly-companion/
+/studio/work/prod/opening/hdtool/
+/studio/work/prod/opening/master*/

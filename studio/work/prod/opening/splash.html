@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';media-src 'self' blob:;connect-src https://astral-companion.invalid/robin.mp4;base-uri 'none';form-action 'none'">
+<title>晴歌 · 夏日首演</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style></head>
+<body><script>
+/*PREMIERE*/
+const bridge=window.chrome?.webview
+const send=x=>bridge?.postMessage('robin:'+x)
+function timing(phase){
+  const q=window.Robin?.quality()
+  if(q)send('timing:'+phase+' drops='+q.dropped+' gap='+q.maxGap+' stalls='+q.stalls+' elapsed='+q.elapsed)
+}
+async function begin(){
+  // Read this one whitelisted local file once, before unmasking the native pane.
+  // Chromium can otherwise stall on byte-range requests to virtual-host media.
+  let memory=null
+  if(bridge){
+    try{
+      const data=await fetch('robin.mp4?hd311',{credentials:'omit',cache:'no-store'})
+      if(!data.ok)throw Error('clip')
+      const blob=await data.blob()
+      if(!blob.size||blob.size>24000000)throw Error('size')
+      memory=URL.createObjectURL(blob)
+      send('buffered')
+    }catch{send('stream')}
+  }
+  window.Robin=premiere(document.body,{native:!!bridge,src:memory||'robin.mp4?hd311',onStage(){timing('stage')},onWarm(){send('warm');timing('warm')},onFade(){send('fade');timing('fade')},finish(reason,q){
+    if(memory)URL.revokeObjectURL(memory)
+    send('frames:'+ [q.total,q.dropped,q.callbacks,q.first,q.maxGap,q.stalls,q.elapsed,+q.warm,+q.fading].join(','))
+    send(reason==='done'?'done':'fail-'+reason)
+  }})
+  const video=window.Robin.video
+  // This is the native, taskbar-clipped window. Only its contents are cropped.
+  Object.assign(video.style,{objectFit:'cover',objectPosition:'50% 50%',background:'#071528'})
+  video.addEventListener('loadedmetadata',()=>send('display:'+video.videoWidth+'x'+video.videoHeight+' viewport='+innerWidth+'x'+innerHeight),{once:true})
+  if(!bridge)window.Robin.root.onclick=()=>window.Robin.destroy()
+}
+begin()
+</script></body></html>

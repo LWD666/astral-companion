@@ -1,0 +1,16 @@
+#coast,#backdrop,#shore,#sunlit{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#coast{contain:strict;mask-size:100% 100%;border-radius:9px;isolation:isolate}
+#shore,#sunlit{background-size:cover;background-position:50% 52%;background-repeat:no-repeat;mask:none;box-shadow:none;filter:none}
+#sunlit,#backdrop{mask-size:100% 100%;mask-repeat:no-repeat}
+#shore.aqua{background-color:#0076ab;background-blend-mode:screen}
+#anchor{position:absolute;isolation:isolate;pointer-events:none}
+#festival,#drift{position:absolute;pointer-events:none;contain:layout style}
+#festival .balloon,#festival .ticket{animation:float 6.5s ease-in-out infinite alternate;transform:var(--tilt);will-change:transform}
+#festival :nth-child(2){animation-delay:-2.1s}
+#festival :nth-child(3){animation-delay:-4.5s}
+#festival .ticket{animation-delay:-3.2s}
+#drift i{position:absolute;width:3.7%;height:.38%;border-radius:90% 10% 70% 12%;opacity:.89;animation:fall 7.8s ease-in-out var(--d) infinite alternate}
+@keyframes float{from{transform:translate(-4%,-3%) rotate(-4deg) var(--tilt)}to{transform:translate(4%,6%) rotate(6deg) var(--tilt)}}
+@keyframes fall{0%{transform:translate(-64%,5px) rotate(var(--a)) scale(var(--s))}100%{transform:translate(50%,-46px) rotate(calc(var(--a) + 80deg)) scale(var(--s))}}
+.still *{animation-play-state:paused!important}
+[hidden]{display:none!important}

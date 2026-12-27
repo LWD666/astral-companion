@@ -3,3 +3,9 @@
 *.png binary
 web/skin.js -text -diff
 adapters/dsh/lib/client.js -text -diff linguist-generated=true
+# The offline build checks the exact bytes of all inputs.
+studio/** -text
+studio/**/*.dll binary
+studio/**/*.mp4 binary
+studio/work/prod/combined-dsh/src/firefly.js -diff linguist-generated=true
+studio/work/prod/shared/assets/skin.js -diff linguist-generated=true

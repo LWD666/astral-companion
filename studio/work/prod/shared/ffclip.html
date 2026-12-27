@@ -1,0 +1,10 @@
+<video preload="auto" id="movie" muted playsinline src="flow.mp4" style="width:100%;height:100%;object-fit:contain;display:block"></video>
+<button style="position:fixed;right:18px;top:18px;background:#0922418a;color:white;border:1px solid #fff6;border-radius:30px;cursor:pointer;padding:7px 16px">跳过　›</button>
+<script>
+const player=document.getElementById('movie')
+function end(){if(!Robin.playing)return;Robin.playing=false;player.pause();window.chrome?.webview?.postMessage('robin:done')}
+window.Robin={ready:false,playing:true,present(){player.currentTime=0;player.play().catch(end)}}
+player.onloadeddata=()=>{Robin.ready=true;if(!window.chrome?.webview)Robin.present()}
+player.onended=player.onerror=document.body.onclick=end
+window.onkeydown=e=>{if(e.key==='Escape')end()}
+</script>
