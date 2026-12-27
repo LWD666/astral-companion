@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 590 356" fill="none">
+<title>晴歌 · 镜前签名</title>
+<defs>
+ <linearGradient id="rose" x2=".24" y2="1"><stop stop-color="#ff3ece"/><stop offset=".45" stop-color="#ff59c2"/><stop offset=".92" stop-color="#eb35d5"/><stop offset="1" stop-color="#bc49f9"/></linearGradient>
+ <linearGradient id="rainbow" x1=".03" y1=".9" x2=".6" y2=".09"><stop stop-color="#6578f8"/><stop offset=".18" stop-color="#9651fa"/><stop offset=".6" stop-color="#dd37da"/><stop offset="1" stop-color="#fc59bd"/></linearGradient>
+ <linearGradient id="fine" y1=".75" x2=".87" y2=".25"><stop stop-color="#486ef4"/><stop offset=".55" stop-color="#8761ff"/><stop offset="1" stop-color="#dc4be1"/></linearGradient>
+ <radialGradient id="gleam"><stop stop-color="white"/><stop offset=".22" stop-color="#fffce4" stop-opacity=".95"/><stop offset=".68" stop-color="#ffcbf1" stop-opacity=".44"/><stop offset="1" stop-color="#ffadfb" stop-opacity="0"/></radialGradient>
+ <path id="star" d="M0 -23Q2 -3 4 -3L20 0Q2 1 2 5L0 24Q-2 4 -4 3L-21 0Q-2 -2 -2 -5Z" fill="white"/>
+ <path id="love" d="M173 231C125 208 21 167 25 98C28 46 82 42 128 105C120 58 146 15 178 17C241 21 195 155 165 220C185 155 221 32 178 31C151 30 134 86 139 114C140 121 130 128 124 121C82 68 45 54 39 100C34 154 130 212 173 231Z"/>
+ <path id="robin" d="M172 231 C232 192 298 94 309 76C318 62 305 51 275 65C235 83 172 155 187 174 C199 193 324 124 334 77C342 39 285 54 261 72 M286 85 Q244 145 198 226C175 266 148 291 143 284C133 267 215 164 246 166C280 170 234 269 354 189 M242 160C283 191 327 186 348 157 M350 143 C335 124 303 170 317 177C330 184 362 138 346 140C331 143 349 165 375 142 C394 125 413 83 407 79C398 73 350 168 356 167 C366 163 389 120 402 131C416 144 365 163 371 151C377 144 400 158 433 120C407 158 417 156 452 121L437 148C466 102 479 105 472 119C452 156 494 121 512 122 Q530 124 540 112 M443 102l5-8"/>
+ <path id="tail" d="M385 190C383 170 326 207 325 226C324 248 378 243 339 280C305 312 264 309 305 277C339 251 374 233 395 218C372 248 377 251 409 219C395 242 403 243 429 215L417 236C438 212 449 205 438 230C462 201 469 208 460 223Q456 232 477 211L469 225C495 195 498 202 488 217C517 185 507 215 505 217Q515 214 526 201C535 189 516 200 519 209C522 218 539 201 544 198 M387 259C418 236 483 224 532 221Q492 224 482 236 M552 203 C529 191 542 177 551 190 C562 170 571 188 552 203Z"/>
+</defs>
+<g stroke-linecap="round" stroke-linejoin="round">
+ <g id="heart"><use xlink:href="#love" fill="white" stroke="white" stroke-width="5" opacity=".67"/><use xlink:href="#love" fill="url(#rose)" stroke="url(#rose)" stroke-width="2"/><use xlink:href="#star" transform="translate(34 87) scale(.6)"/><use xlink:href="#star" transform="translate(181 23) scale(.7)"/></g>
+ <g id="name" transform="translate(172 231) rotate(3.8) scale(1 .86) translate(-172 -231)"><use xlink:href="#robin" stroke="white" stroke-width="10" opacity=".78"/><use xlink:href="#robin" stroke="url(#rainbow)" stroke-width="5.8"/><use xlink:href="#tail" stroke="white" stroke-width="8" opacity=".8"/><use xlink:href="#tail" stroke="url(#fine)" stroke-width="4.6"/><use xlink:href="#star" transform="translate(444 96) scale(.5)"/></g>
+ <g id="touch" transform="translate(172 231) rotate(12)"><circle r="30" opacity=".78" fill="url(#gleam)"/><use xlink:href="#star" transform="scale(.86)"/><use xlink:href="#star" transform="rotate(45) scale(.45)"/><use xlink:href="#star" transform="translate(40 -16) scale(.4)"/></g>
+</g></svg>

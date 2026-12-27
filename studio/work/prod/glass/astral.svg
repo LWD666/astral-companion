@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>星轨伴行</title>
+  <defs>
+    <radialGradient id="ocean" cx=".38" cy=".26" r=".81">
+      <stop stop-color="#5465bf"/>
+      <stop offset=".48" stop-color="#182964"/>
+      <stop offset=".8" stop-color="#161d58"/>
+      <stop offset=".92" stop-color="#414eae"/>
+      <stop offset="1" stop-color="#8faee8"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".82" y2=".87">
+      <stop stop-color="#aafffc"/><stop offset=".16" stop-color="#faffff"/>
+      <stop offset=".31" stop-color="#60eacc"/><stop offset=".53" stop-color="#3678af"/>
+      <stop offset=".7" stop-color="#7277e7"/><stop offset=".88" stop-color="#fbdcff"/>
+      <stop offset="1" stop-color="#ae70fa"/>
+    </linearGradient>
+    <radialGradient id="haze" cx=".1" cy=".58" r=".76">
+      <stop stop-color="#00f3bc" stop-opacity=".8"/><stop offset=".4" stop-color="#09c0cc" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#52e3e6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amethyst" cx=".87" cy=".64" r=".65">
+      <stop stop-color="#ef88fe" stop-opacity=".95"/><stop offset=".31" stop-color="#9a6bef" stop-opacity=".68"/>
+      <stop offset=".77" stop-color="#595de7" stop-opacity=".06"/><stop offset="1" stop-color="#8880ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mint" x1="0" x2=".54" y2="1">
+      <stop stop-color="#f5fffb"/><stop offset=".32" stop-color="#7effea"/>
+      <stop offset=".6" stop-color="#1ae8cb"/><stop offset=".84" stop-color="#29aaff"/>
+      <stop offset="1" stop-color="#5c74ec"/>
+    </linearGradient>
+    <linearGradient id="lilac" x1="1" x2=".52" y2="1">
+      <stop stop-color="#ffe2ff"/><stop offset=".27" stop-color="#ffacf6"/>
+      <stop offset=".55" stop-color="#bba2ff"/><stop offset="1" stop-color="#4a72fe"/>
+    </linearGradient>
+    <linearGradient id="lift" x2=".08" y2="1">
+      <stop stop-color="#dbf9ff" stop-opacity=".9"/><stop offset=".34" stop-color="#cceeff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#bcdaff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#cb7628"/><stop offset=".07" stop-color="#ffcf76"/>
+      <stop offset=".24" stop-color="#fffccb"/><stop offset=".46" stop-color="#ffdc81"/>
+      <stop offset=".66" stop-color="#ffc16d"/><stop offset=".83" stop-color="#ffffed"/>
+      <stop offset="1" stop-color="#f9ab51"/>
+    </linearGradient>
+    <linearGradient id="star" x1=".3" x2=".62" y2="1">
+      <stop stop-color="#fffef1"/><stop offset=".55" stop-color="#fffef3"/>
+      <stop offset=".8" stop-color="#ffe18a"/><stop offset="1" stop-color="#ffbe60"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1=".35" y1=".06" x2=".45" y2=".93">
+      <stop stop-color="#ffe288"/><stop offset=".52" stop-color="#ffeebe"/>
+      <stop offset="1" stop-color="#ffb45b"/>
+    </linearGradient>
+    <radialGradient id="focus">
+      <stop stop-color="#fff"/><stop offset=".26" stop-color="#fffce7" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#fff7ab" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#fffdca" stop-opacity=".88"/><stop offset=".54" stop-color="#ffe2b5" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ffd68f" stop-opacity="0"/>
+    </radialGradient>
+    <path id="orbit" d="M-267 0C-267 40 -147 73 0 73S267 40 267 0"/>
+    <path id="beacon" d="M245 100C258 186 277 205 348 218C278 231 257 253 245 339C233 253 212 231 142 218C212 205 232 186 245 100Z"/>
+    <path id="glint" d="M0 -31Q4 -5 24 0Q4 4 0 31Q-4 4 -24 0Q-4 -5 0 -31Z"/>
+  </defs>
+  <g transform="translate(256 255) scale(.972) translate(-256 -255)">
+  <g id="rear-orbit" transform="translate(256 255) rotate(-26)" fill="none">
+    <path d="M-267 0C-267 -40 -147 -73 0 -73S267 -40 267 0" stroke="#875936" stroke-width="12"/>
+    <path d="M-267 0C-267 -40 -147 -73 0 -73S267 -40 267 0" stroke="url(#gold)" stroke-width="9"/>
+  </g>
+  <g id="glass">
+    <circle cx="256" cy="259" r="198" fill="#283274"/>
+    <circle cx="256" cy="255" r="197" fill="url(#ocean)" stroke="url(#edge)" stroke-width="8"/>
+    <circle cx="256" cy="255" r="193" fill="url(#haze)"/>
+    <circle cx="256" cy="255" r="193" fill="url(#amethyst)"/>
+    <g id="refraction">
+      <path d="M75 247C74 99 257 5 381 124C302 85 147 126 75 247Z" fill="url(#lift)"/>
+      <path d="M99 155C144 84 242 49 321 85C219 68 158 100 99 155Z" fill="#efffff" opacity=".85"/>
+      <path d="M71 230C51 389 267 539 411 350C285 500 88 398 71 230Z" fill="#e6eaff" opacity=".65"/>
+    </g>
+  </g>
+  <g id="paired-lights">
+    <path d="M244 374C144 343 86 285 98 172C167 247 210 242 244 374Z" fill="url(#mint)"/>
+    <path d="M263 375C350 333 414 282 410 139C349 209 310 202 263 375Z" fill="url(#lilac)"/>
+    <g id="filaments">
+      <path d="M98 172C110 281 186 278 244 374C144 343 86 285 98 172Z" fill="#3eb1cb" opacity=".75"/>
+      <path d="M98 172C155 251 195 236 234 341C189 249 148 274 98 172Z" fill="#eefffa" opacity=".83"/>
+      <path d="M116 287Q146 325 225 383Q154 371 116 287Z" fill="#8cffff" opacity=".93"/>
+      <path d="M410 139C406 238 334 271 263 375C350 333 414 282 410 139Z" fill="#8463ff" opacity=".76"/>
+      <path d="M410 139C354 215 311 209 281 323C325 211 365 245 410 139Z" fill="#ffeaff" opacity=".88"/>
+      <path d="M390 290Q348 339 280 381Q368 365 390 290Z" fill="#f2c9ff" opacity=".96"/>
+    </g>
+  </g>
+  <g id="star-core">
+    <circle cx="245" cy="218" r="98" fill="url(#shine)"/>
+    <use href="#beacon" fill="url(#star)" stroke="#fff9d9" stroke-width="3"/>
+    <path d="M245 100L245 218L142 218C212 205 232 186 245 100Z" fill="#fff"/>
+    <path d="M245 100L245 218L348 218C278 205 258 186 245 100Z" fill="url(#bevel)"/>
+    <path d="M245 218L348 218C278 231 257 253 245 339Z" fill="#fffef9"/>
+    <path d="M245 218L142 218C212 231 233 253 245 339Z" fill="url(#bevel)"/>
+    <circle cx="245" cy="218" r="39" fill="url(#focus)"/>
+  </g>
+  <g id="front-orbit" transform="translate(256 255) rotate(-26)" fill="none" stroke-linecap="round">
+    <use href="#orbit" stroke="#492343" stroke-opacity=".3" stroke-width="23" transform="translate(0 4)"/>
+    <use href="#orbit" stroke="#ac6724" stroke-width="18"/>
+    <use href="#orbit" stroke="url(#gold)" stroke-width="15"/>
+    <path d="M-261 12 C-235 44 -125 69 0 69 S239 44 261 12" stroke="#fffcd7" stroke-width="3.8" opacity=".85"/>
+  </g>
+  <g id="fireflies" fill="#fffde9">
+    <circle cx="385" cy="259" r="39" fill="url(#focus)"/>
+    <use href="#glint" transform="translate(385 260) scale(1.22)" stroke="#ffdb86" stroke-width="2"/>
+    <use href="#glint" transform="translate(152 157) scale(.51)"/>
+    <use href="#glint" transform="translate(310 142) scale(.6)"/>
+    <circle cx="335" cy="156" r="4"/>
+    <circle cx="179" cy="124" r="3.6"/>
+  </g>
+  </g>
+</svg>

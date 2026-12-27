@@ -1,0 +1,26 @@
+<svg viewBox="0 0 1600 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <title>庆典飘带 · 过场</title>
+ <defs>
+ <linearGradient id="silk" x1="0%" y1="35%" x2="100%" y2="60%"><stop stop-color="#ff63db"/><stop offset=".26" stop-color="#ff8de8"/><stop offset=".58" stop-color="#ffb5ee"/><stop offset=".76" stop-color="#ffb5f1" stop-opacity=".65"/><stop offset="1" stop-color="#fff5fe" stop-opacity=".36"/></linearGradient>
+ <radialGradient id="light"><stop stop-color="white"/><stop offset=".2" stop-color="white" stop-opacity=".98"/><stop offset=".48" stop-color="#f3fcff" stop-opacity=".72"/><stop offset=".77" stop-color="#e5fdff" stop-opacity=".34"/><stop offset="1" stop-color="#effcff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="a" x2="1" y2="0"><stop stop-color="#ffe1ba" stop-opacity=".4"/><stop offset=".26" stop-color="#fff"/><stop offset=".69" stop-color="#fff7e2"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+ <path id="s" fill="#fff" d="M-1 0Q-.05 -.04 0 -1.45Q.05 -.04 1 0Q.08 .045 0 1.45Q-.06 .05 -1 0"/>
+ </defs>
+ <path d="M-80 593 C310 593 1260 483 1700 334 L1703 397 C1316 523 397 679 -80 698Z" fill="url(#silk)"/>
+ <path d="M-80 593 C310 593 1260 483 1700 334" stroke="url(#a)" stroke-width="3"/>
+ <path d="M-80 743 C673 690 976 606 1660 438" stroke="#fff" stroke-width="2.8" opacity=".93"/>
+ <ellipse cx="1080" cy="559" rx="945" ry="508" transform="rotate(-11 1080 559)" fill="url(#light)"/>
+ <path d="M-15 824 C614 820 1085 620 1642 340" stroke="url(#a)" stroke-width="5"/>
+ <path d="M-15 756 C621 862 1154 556 1650 389" stroke="url(#a)" stroke-width="4"/>
+ <path d="M-15 876 C706 890 1280 410 1635 370" stroke="url(#a)" stroke-width="3"/>
+ <g transform="translate(1074 572) rotate(-9)">
+ <use href="#s" transform="scale(145 100)" stroke="#ffe4ae" stroke-width=".012"/>
+ <use href="#s" transform="rotate(45) scale(54 38)"/>
+ <use href="#s" transform="translate(-168 50) scale(21)"/>
+ <use href="#s" transform="translate(-485 -42) scale(10)"/>
+ <use href="#s" transform="translate(-577 84) scale(17)"/>
+ <use href="#s" transform="translate(-316 84) scale(8)"/>
+ <use href="#s" transform="translate(158 -57) scale(15)"/>
+ <use href="#s" transform="translate(272 -39) scale(8)"/>
+ </g>
+</svg>
