@@ -14,7 +14,7 @@ internal sealed class Clearance {
  internal IntPtr owner;
  internal Rectangle window,editor;
  AutomationElement boundEditor,boundDock;
- Rectangle dockAnchor;
+ Rectangle editorAnchor,dockAnchor;
  internal Rectangle dock;
  internal string checkedBy="pending";
  internal int guard,elapsed;
@@ -48,6 +48,26 @@ internal sealed class Clearance {
     return gap>=0&&gap<=10*scale&&Math.Abs(left.Top-right.Top)<=2*scale&&
         Math.Abs(left.Height-right.Height)<=2*scale&&Math.Abs(left.Width-right.Width)<=2*scale;
  }
+ // During dictation, Codex replaces the text editor with a wide waveform
+ // button, a button to its left, and two buttons to its right.
+ internal static Rectangle VoiceComposer(Rectangle frame,Rectangle waveform,List<Rectangle> buttons,double scale){
+   if(waveform.IsEmpty)return Rectangle.Empty;
+   int rightButtons=0;
+   var bar=waveform;
+   foreach(var button in buttons){
+     if(Math.Abs(button.Top-waveform.Top)>2*scale||Math.Abs(button.Height-waveform.Height)>2*scale)continue;
+     if(button.Right<=waveform.Left&&waveform.Left-button.Right<=12*scale){
+       bar=Rectangle.Union(bar,button);
+     }else if(button.Left>=waveform.Right&&button.Left-waveform.Right<=96*scale){
+       rightButtons++;
+       bar=Rectangle.Union(bar,button);
+     }
+   }
+   if(bar.Left==waveform.Left||rightButtons<2)return Rectangle.Empty;
+   int padding=(int)Math.Ceiling(8*scale);
+   bar.Inflate(padding,padding);
+   return Rectangle.Intersect(frame,bar);
+ }
  internal static Clearance Measure(IntPtr target) {
    var info=new Clearance{owner=target};
    var sw=Stopwatch.StartNew();
@@ -62,6 +82,9 @@ internal sealed class Clearance {
      int far=frame.Left,entrances=0;
      var buttons=new List<Rectangle>();
      var nearEdge=new List<Rectangle>();
+     var voiceButtons=new List<Rectangle>();
+     var waveform=Rectangle.Empty;
+     AutomationElement boundWaveform=null;
      using(cache.Activate()){
        // A single batched request instead of polling individual messages.
        var all=root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
@@ -86,8 +109,15 @@ internal sealed class Clearance {
            info.dock=info.dockAnchor=b;info.boundDock=e;continue;
          }
          if(type==ControlType.Edit&&b.Width>Math.Max(135*scale,frame.Width*.21)&&b.Bottom>frame.Top+frame.Height*.48){
-           if(b.Width>info.editor.Width){info.editor=b;info.boundEditor=e;}
+           if(b.Width>info.editor.Width){info.editor=info.editorAnchor=b;info.boundEditor=e;}
            entrances++;
+         }
+         if(type==ControlType.Button&&b.Top>=frame.Bottom-100*scale&&b.Bottom<=frame.Bottom&&
+            b.Height>=18*scale&&b.Height<=42*scale){
+           if(b.Width>=20*scale&&b.Width<=42*scale)voiceButtons.Add(b);
+           if(b.Width>Math.Max(135*scale,frame.Width*.21)&&b.Left<frame.Left+frame.Width*.60&&b.Width>waveform.Width){
+             waveform=b;boundWaveform=e;
+           }
          }
          if(type==ControlType.Text||type==ControlType.Image||type==ControlType.Hyperlink||
              type==ControlType.Button||type==ControlType.Edit||type==ControlType.DataGrid||
@@ -101,6 +131,13 @@ internal sealed class Clearance {
               }else far=Math.Max(far,b.Right);
            }
          }
+       }
+     }
+     if(entrances==0){
+       var voice=VoiceComposer(frame,waveform,voiceButtons,scale);
+       if(!voice.IsEmpty){
+         info.editor=voice;info.editorAnchor=waveform;info.boundEditor=boundWaveform;
+         entrances++;
        }
      }
      if(entrances!=1){info.reason="no unique editor";return info;}
@@ -130,8 +167,8 @@ internal sealed class Clearance {
      // for one explicit bounding-box read while this window is in front.
      var eb=AsBox(boundEditor.Current.BoundingRectangle);
      if(boundDock!=null&&AsBox(boundDock.Current.BoundingRectangle)!=dockAnchor)return false;
-     if(eb.Width<1||Math.Abs(eb.Right-editor.Right)>2||Math.Abs(eb.Left-editor.Left)>2||
-        Math.Abs(eb.Bottom-editor.Bottom)>12||eb.Top<editor.Top-6)return false;
+     if(eb.Width<1||Math.Abs(eb.Right-editorAnchor.Right)>2||Math.Abs(eb.Left-editorAnchor.Left)>2||
+        Math.Abs(eb.Bottom-editorAnchor.Bottom)>12||eb.Top<editorAnchor.Top-6)return false;
      var cache=Query();
      using(cache.Activate()){
        for(int k=1;k<5;k++){
