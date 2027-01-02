@@ -592,6 +592,16 @@ async Task BenchOverlay(){
         !Native.CodexImage(@"C:\Program Files\WindowsApps\OpenAI.ChatGPT_26.1212_x64__test\app\ChatGPT.exe"),
         "package update and separate ChatGPT rejected");
     Require(!ReleaseRenderer(true,20000)&&!ReleaseRenderer(false,9999)&&ReleaseRenderer(false,10000),"client relaunch grace");
+    var voiceFrame=new Rectangle(-3840,0,3840,2064);
+    var waveform=new Rectangle(-2308,1960,1225,56);
+    var voiceButtons=new List<Rectangle>{
+       new Rectangle(-2380,1960,57,56),new Rectangle(-1068,1960,57,56),new Rectangle(-996,1960,57,56)
+    };
+    Require(Clearance.VoiceComposer(voiceFrame,waveform,voiceButtons,2)==new Rectangle(-2396,1944,1473,88),
+            "voice controls anchor the composer mask");
+    voiceButtons.RemoveAt(2);
+    Require(Clearance.VoiceComposer(voiceFrame,waveform,voiceButtons,2).IsEmpty,
+            "unrelated footer buttons do not replace the composer");
     var frame=new Rectangle(0,0,3072,1824);
     var edge=new Rectangle(2829,956,275,164);
     int top=574,bottom=1750;
